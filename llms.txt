@@ -1,0 +1,19 @@
+# Brigada Noturna
+
+> Grupo motard de Aldão, Guimarães (Portugal). Organiza passeios de mota pela região e, todos os verões, a Concentração Motard no Parque de São Torcato, em Guimarães, aberta a todos.
+
+## Factos
+- Nome: Brigada Noturna (BN), grupo motard
+- Onde: Aldão, Guimarães, distrito de Braga, Portugal
+- Concentração anual: Parque de São Torcato, 4800 Guimarães; num fim de semana entre o fim de julho e o início de agosto
+- Quem pode participar: os passeios são só de mota; a concentração e os restantes eventos estão abertos a todos, com ou sem mota
+- Contacto: bn.gmotard@gmail.com, formulário em https://brigadanoturna.vercel.app/#duvidas
+- Redes sociais: https://www.instagram.com/brigadanoturna/ e https://www.facebook.com/brigada.noturna/
+
+## Páginas
+- [Início](https://brigadanoturna.vercel.app/): quem somos, próximos eventos, galeria, loja e contacto
+- [Eventos](https://brigadanoturna.vercel.app/#eventos): agenda dos próximos passeios e da concentração
+- [Galeria](https://brigadanoturna.vercel.app/#galeria): fotografias de cada evento
+- [Loja](https://brigadanoturna.vercel.app/#loja): artigos do grupo (ilustrativa; pedidos por mensagem)
+- [Local](https://brigadanoturna.vercel.app/#local): Parque de São Torcato, Guimarães
+- [Contacto](https://brigadanoturna.vercel.app/#duvidas): dúvidas e perguntas frequentes

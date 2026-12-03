@@ -269,6 +269,8 @@ window.BNiniciarSite = function () {
     // Divide um título em letras (hero) ou palavras (secções), cada uma com máscara
     function dividirLetras(el) {
         var tmp = document.createElement('div');
+        var extra = el.querySelector('.so-leitor'); // texto só para o Google/leitores de ecrã: fica de fora das letras
+        if (extra) el.removeChild(extra);
         var linhas = el.innerHTML.split(/<br\s*\/?>/i).map(function (parte) { tmp.innerHTML = parte; return tmp.textContent.trim(); });
         el.setAttribute('aria-label', linhas.join(' '));
         el.innerHTML = linhas.map(function (linha) {
@@ -276,6 +278,7 @@ window.BNiniciarSite = function () {
                 return '<span class="letra">' + (c === ' ' ? '&nbsp;' : c.replace(/&/g, '&amp;').replace(/</g, '&lt;')) + '</span>';
             }).join('') + '</span>';
         }).join('');
+        if (extra) { el.appendChild(extra); el.setAttribute('aria-label', linhas.join(' ') + extra.textContent); }
         return $$('.letra', el);
     }
     function dividirPalavras(el) {

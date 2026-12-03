@@ -108,6 +108,26 @@
     var passados = eventos.filter(function (e) { return fimDe(e) < limite; })
       .sort(function (a, b) { return new Date(b.data_inicio) - new Date(a.data_inicio); }).slice(0, 8);
 
+    // Dados estruturados dos próximos eventos (resultados de eventos no Google)
+    if (proximos.length) {
+      var base = location.origin + location.pathname.replace(/[^/]*$/, '');
+      jsonLd('ld-eventos', { '@context': 'https://schema.org', '@graph': proximos.map(function (e) {
+        var ev = {
+          '@type': 'Event', name: e.titulo, startDate: e.data_inicio,
+          endDate: e.data_fim || new Date(new Date(e.data_inicio).getTime() + 3 * 3600e3).toISOString(),
+          eventStatus: 'https://schema.org/EventScheduled',
+          eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+          location: { '@type': 'Place', name: e.local || 'Guimarães', address: { '@type': 'PostalAddress', streetAddress: e.local || '', addressLocality: 'Guimarães', addressCountry: 'PT' } },
+          organizer: { '@type': 'Organization', name: 'Brigada Noturna', url: base },
+          description: e.descricao || (e.so_mota ? 'Passeio de mota da Brigada Noturna.' : 'Evento da Brigada Noturna, aberto a todos.'),
+          image: [e.imagem ? (/^https?:/.test(e.imagem) ? e.imagem : base + e.imagem) : base + 'assets/img/partilha.jpg'],
+          isAccessibleForFree: true,
+          url: base + '#eventos',
+        };
+        return ev;
+      }) });
+    }
+
     var p = proximos[0];
     if (p) {
       var d = lx(p.data_inicio);
@@ -187,7 +207,7 @@
       var comLegenda = a.fotos.filter(function (f) { return f.legenda; })[0];
       var desc = comLegenda ? resumo(comLegenda.legenda, 110) : ''; // legenda da capa (ou da 1.ª foto que tiver legenda)
       return '<li class="revela" style="--i:' + (i % 3) + '"><button type="button" class="album" data-album="' + a.ev.id + '" aria-label="Ver as ' + n + ' fotos de ' + esc(a.ev.titulo) + '">' +
-        imgGaleria(capa.imagem, '') +
+        imgGaleria(capa.imagem, 'Fotografias de ' + a.ev.titulo + ', Brigada Noturna') +
         '<span class="album__n">' + n + ' foto' + (n > 1 ? 's' : '') + '</span>' +
         '<span class="album__info"><small>' + diasEvento(a.ev) + '</small>' +
         '<strong>' + esc(a.ev.titulo) + '</strong>' + (desc ? '<span>' + esc(desc) + '</span>' : '') + '</span></button></li>';
@@ -282,8 +302,24 @@
     $('#menu a[href="#loja"]').hidden = false;
   }
 
+  // Perguntas que valem sempre (respostas curtas e factuais: ajudam o Google e a pesquisa com IA)
+  var PERGUNTAS_FIXAS = [
+    { pergunta: 'Preciso de ter mota para ir aos eventos?', resposta: 'Nos passeios, sim: são só de mota. A concentração e os restantes eventos estão abertos a todos, com ou sem mota.' },
+    { pergunta: 'Quando e onde é a concentração motard?', resposta: 'Todos os verões, num fim de semana entre o fim de julho e o início de agosto, no Parque de São Torcato, em Guimarães. A data de cada edição aparece na secção Eventos.' },
+    { pergunta: 'Como falo com a Brigada Noturna?', resposta: 'Pelo formulário desta página, pelo email bn.gmotard@gmail.com ou pelo Instagram e Facebook do grupo.' },
+  ];
+  function jsonLd(id, dados) {
+    var s = document.getElementById(id) || document.createElement('script');
+    s.type = 'application/ld+json';
+    s.id = id;
+    s.textContent = JSON.stringify(dados);
+    document.head.appendChild(s);
+  }
   function desenharPerguntas(lista) {
-    if (!lista.length) return;
+    lista = PERGUNTAS_FIXAS.concat(lista || []);
+    jsonLd('ld-perguntas', { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: lista.map(function (q) {
+      return { '@type': 'Question', name: q.pergunta, acceptedAnswer: { '@type': 'Answer', text: q.resposta } };
+    }) });
     $('[data-faq]').innerHTML = '<h3>Perguntas frequentes</h3>' + lista.map(function (q) {
       return '<details><summary>' + esc(q.pergunta) + '</summary><p>' + quebras(q.resposta) + '</p></details>';
     }).join('');
@@ -342,7 +378,7 @@
       api('eventos?select=id,titulo,data_inicio,data_fim,local,descricao,so_mota,imagem&visivel=eq.true&order=data_inicio.desc&limit=60').then(desenharEventos),
       api('galeria?select=id,imagem,legenda,ordem,eventos(id,titulo,data_inicio,data_fim)&order=ordem.asc,id.asc&limit=500').then(desenharGaleria),
       api('produtos?select=nome,descricao,preco,imagem,imagem_verso&visivel=eq.true&order=ordem.asc,id.asc').then(desenharLoja),
-      api('rpc/perguntas_frequentes', { metodo: 'POST', corpo: '{}' }).then(desenharPerguntas),
+      api('rpc/perguntas_frequentes', { metodo: 'POST', corpo: '{}' }).then(desenharPerguntas, function () { desenharPerguntas([]); }),
     ].map(function (p) { return p.catch(function (e) { if (window.console) console.warn('Supabase:', e.message); }); });
     // Arranca as animações quando os dados chegarem (ou ao fim de 4 s, se a ligação estiver lenta)
     var arrancou = false;

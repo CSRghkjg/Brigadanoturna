@@ -2,6 +2,7 @@
 # Abrir sempre em HTTPS (necessário para instalar a app no telemóvel); não se aplica no computador local.
 Options -Indexes
 AddDefaultCharset UTF-8
+ErrorDocument 404 /404.html
 AddType application/manifest+json .webmanifest
 <IfModule mod_rewrite.c>
     RewriteEngine On
