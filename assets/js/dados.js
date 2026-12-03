@@ -176,7 +176,8 @@
     ul.className = 'albuns';
     ul.innerHTML = lista.map(function (a, i) {
       var d = lx(a.ev.data_inicio), capa = a.fotos[0], n = a.fotos.length;
-      var desc = resumo(a.ev.descricao, 110);
+      var comLegenda = a.fotos.filter(function (f) { return f.legenda; })[0];
+      var desc = comLegenda ? resumo(comLegenda.legenda, 110) : ''; // legenda da capa (ou da 1.ª foto que tiver legenda)
       return '<li class="revela" style="--i:' + (i % 3) + '"><button type="button" class="album" data-album="' + a.ev.id + '" aria-label="Ver as ' + n + ' fotos de ' + esc(a.ev.titulo) + '">' +
         imgGaleria(capa.imagem, '') +
         '<span class="album__n">' + n + ' foto' + (n > 1 ? 's' : '') + '</span>' +
