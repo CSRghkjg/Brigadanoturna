@@ -336,8 +336,88 @@ window.BNiniciarSite = function () {
         gsap.fromTo(lote.map(function (li) { return $('img', li); }), { scale: 1.15 }, { scale: 1, duration: 1.1, ease: 'expo.out', stagger: 0.07, clearProps: 'transform' });
     });
     grupo('.produto', { autoAlpha: 0, y: 44 }, { autoAlpha: 1, y: 0, stagger: 0.08, clearProps: 'transform' });
-    grupo('.vazio, .faq, .passados__cabeca', { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0 });
-    grupo('.marco', { autoAlpha: 0, y: 40, rotate: 1.5 }, { autoAlpha: 1, y: 0, rotate: 0, stagger: 0.08, clearProps: 'transform' });
+    grupo('.vazio, .faq, .passados:not(.com-viagem) .passados__cabeca', { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0 });
+
+    // ---------- "Já aconteceu" em 3D: viagem noturna pela estrada ----------
+    // A secção fica presa ao ecrã e o scroll faz-nos avançar pela estrada; cada evento é uma placa
+    // na berma, que vem do nevoeiro, acende quando passamos e leva o carimbo "Realizado".
+    function montarViagem() {
+        var bloco = $('[data-passados]');
+        if (!bloco || bloco.hidden || bloco.querySelector('.viagem')) return false;
+        var marcos = $$('.percurso .marco', bloco);
+        if (marcos.length < 2 || !(window.CSS && CSS.supports && CSS.supports('transform-style', 'preserve-3d'))) return false;
+
+        var estreito = window.innerWidth < 700;
+        var GAP = estreito ? 620 : 760;          // distância entre placas
+        var LADO = estreito ? 150 : 420;         // afastamento da placa ao centro da estrada
+        var n = marcos.length;
+        var fundo = (n + 2) * GAP;
+
+        var v = document.createElement('div');
+        v.className = 'viagem';
+        var placas = marcos.map(function (m, i) {
+            var lado = i % 2 ? 1 : -1;
+            return '<div class="placa" data-i="' + i + '" style="--x:' + (lado * LADO) + 'px;--z:' + (-(i + 1) * GAP) + 'px;--ry:' + (lado * -14) + 'deg">' +
+                '<div class="placa__cartao">' + m.innerHTML.replace('<span class="marco__poste" aria-hidden="true"></span>', '') + '</div>' +
+                '<span class="placa__poste" aria-hidden="true"></span></div>';
+        }).join('');
+        var candeeiros = '';
+        for (var k = 0; k * GAP / 2 < fundo; k++) {
+            candeeiros += '<span class="candeeiro" style="--x:' + ((k % 2 ? 1 : -1) * (LADO + (estreito ? 70 : 150))) + 'px;--z:' + (-k * GAP / 2 - GAP / 4) + 'px"></span>';
+        }
+        v.innerHTML =
+            '<div class="viagem__ceu" aria-hidden="true"></div>' +
+            '<div class="viagem__cena"><div class="viagem__mundo">' +
+            '<div class="viagem__estrada" style="--fundo:' + fundo + 'px" aria-hidden="true"></div>' +
+            candeeiros + placas + '</div></div>' +
+            '<div class="viagem__nevoeiro" aria-hidden="true"></div>' +
+            '<div class="viagem__hud"><div><span class="viagem__rotulo">Já aconteceu</span>' +
+            '<strong class="viagem__km">KM <span data-km>000</span></strong></div>' +
+            '<span class="viagem__dica">Continua a descer para percorrer a estrada</span></div>';
+        bloco.appendChild(v);
+        bloco.classList.add('com-viagem');
+        function larguraTotal() {
+            v.style.marginLeft = '0px';
+            v.style.width = '';
+            var r = v.getBoundingClientRect();
+            v.style.marginLeft = (-r.left) + 'px';
+            v.style.width = document.documentElement.clientWidth + 'px';
+        }
+        larguraTotal();
+        ST.addEventListener('refreshInit', larguraTotal);
+
+        var mundo = $('.viagem__mundo', v);
+        var els = $$('.placa', v);
+        var km = $('[data-km]', v);
+        var dica = $('.viagem__dica', v);
+        var fim = n * GAP + 380;
+        var anterior = -1;
+        function aplicar(p) {
+            var cam = p * fim;
+            mundo.style.transform = 'translate3d(0,0,' + cam.toFixed(1) + 'px)';
+            km.textContent = String(Math.round(p * n * 12)).padStart(3, '0');
+            dica.style.opacity = p > 0.04 ? 0 : 1;
+            els.forEach(function (el, i) {
+                var z = -(i + 1) * GAP + cam;                 // distância da placa à câmara
+                var o = z < -3400 ? 0 : z < -2300 ? (z + 3400) / 1100 : z > 260 ? 0 : z > 40 ? 1 - (z - 40) / 220 : 1;
+                el.style.opacity = o.toFixed(3);
+                el.style.visibility = o > 0.01 ? 'visible' : 'hidden';
+                var perto = z > -1150 && z < 120;
+                if (perto !== el._perto) { el._perto = perto; el.classList.toggle('acesa', perto); }
+            });
+            if (p !== anterior) anterior = p;
+        }
+        aplicar(0);
+        var estado = { p: 0 };
+        gsap.to(estado, {
+            p: 1, ease: 'none',
+            onUpdate: function () { aplicar(estado.p); },
+            scrollTrigger: { trigger: v, start: 'top top', end: '+=' + Math.round(n * (estreito ? 55 : 65)) + '%', pin: true, scrub: 0.7, anticipatePin: 1 },
+        });
+        return true;
+    }
+    var comViagem = montarViagem();
+    if (!comViagem) grupo('.marco', { autoAlpha: 0, y: 40, rotate: 1.5 }, { autoAlpha: 1, y: 0, rotate: 0, stagger: 0.08, clearProps: 'transform' });
     grupo('.sobre__texto, .loja__nota, .duvidas__intro, .local__texto > :not(.km):not(.titulo)', { autoAlpha: 0, y: 22 }, { autoAlpha: 1, y: 0, stagger: 0.05 });
     grupo('.local__mapa', { autoAlpha: 0, scale: 0.96 }, { autoAlpha: 1, scale: 1, duration: 0.9 });
     grupo('.formulario', { autoAlpha: 0, y: 32 }, { autoAlpha: 1, y: 0 }, function (lote) {
