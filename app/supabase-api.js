@@ -170,7 +170,8 @@ async function api(acao, dados = {}) {
 
     // --- eventos ---
     case 'eventos':
-      return { itens: await sim(sb.from('eventos').select('*').order('data_inicio', { ascending: false })) };
+      // inclui quantas fotos tem cada evento
+      return { itens: await sim(sb.from('eventos').select('*, galeria(count)').order('data_inicio', { ascending: false })) };
     case 'evento_guardar': {
       if (!g('titulo') || !g('data') || !g('hora') || !g('local')) throw new Error('Preenche o nome, a data, a hora e o local.');
       const inicio = lisboaParaISO(g('data'), g('hora'));
@@ -189,34 +190,41 @@ async function api(acao, dados = {}) {
     case 'evento_visivel':
       await sim(sb.from('eventos').update({ visivel: g('visivel') === '1' }).eq('id', id));
       return {};
-    case 'evento_apagar': {
-      const ev = await sim(sb.from('eventos').select('imagem').eq('id', id).single());
-      await sim(sb.from('eventos').delete().eq('id', id));
+    case 'evento_apagar': { // apaga o evento, o cartaz e as fotos da galeria desse evento
+      const ev = await sim(sb.from('eventos').select('imagem, galeria(imagem)').eq('id', id).single());
+      await sim(sb.from('eventos').delete().eq('id', id)); // as linhas da galeria saem juntas (on delete cascade)
       await apagarFoto(ev.imagem);
+      const caminhos = (ev.galeria || []).map((f) => caminhoNoBucket(f.imagem)).filter(Boolean);
+      if (caminhos.length) await sb.storage.from(BUCKET).remove(caminhos);
       return {};
     }
 
     // --- galeria ---
     case 'galeria':
-      return { itens: await sim(sb.from('galeria').select('*').order('ordem').order('id', { ascending: false })) };
+      return { itens: await sim(sb.from('galeria').select('*, eventos(id, titulo, data_inicio)').order('ordem').order('id', { ascending: false })) };
     case 'galeria_adicionar': {
       const fotos = fd.getAll('fotos[]').filter((f) => f instanceof File && f.size);
+      const eventoId = Number(g('evento_id'));
+      if (!eventoId) throw new Error('Escolhe o evento a que as fotos pertencem.');
       if (!fotos.length) throw new Error('Escolhe pelo menos uma foto.');
       let adicionadas = 0;
       const erros = [];
       for (const f of fotos) {
         try {
           const url = await carregarFoto(f, 'galeria');
-          await sim(sb.from('galeria').insert({ imagem: url, legenda: g('legenda') || null, ordem: 0 }));
+          await sim(sb.from('galeria').insert({ imagem: url, legenda: g('legenda') || null, ordem: 0, evento_id: eventoId }));
           adicionadas++;
         } catch (e) { erros.push(`${f.name}: ${e.message}`); }
       }
       if (!adicionadas) throw new Error(erros[0] || 'Nenhuma foto foi guardada.');
       return { adicionadas, erros };
     }
-    case 'galeria_legenda':
-      await sim(sb.from('galeria').update({ legenda: g('legenda').slice(0, 160) || null }).eq('id', id));
+    case 'galeria_legenda': { // legenda e, se mudar, o evento da foto
+      const mudanca = { legenda: g('legenda').slice(0, 160) || null };
+      if (Number(g('evento_id'))) mudanca.evento_id = Number(g('evento_id'));
+      await sim(sb.from('galeria').update(mudanca).eq('id', id));
       return {};
+    }
     case 'galeria_apagar': {
       const f = await sim(sb.from('galeria').select('imagem').eq('id', id).single());
       await sim(sb.from('galeria').delete().eq('id', id));

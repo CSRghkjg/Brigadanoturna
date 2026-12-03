@@ -144,15 +144,48 @@
     window.BNdados.eventos = proximos;
   }
 
+  // Galeria: cada foto pertence a um evento; mais recentes primeiro, com filtro por evento
   function desenharGaleria(fotos) {
     if (!fotos.length) return;
+    fotos = fotos.filter(function (f) { return f.eventos; });
+    fotos.sort(function (a, b) { return new Date(b.eventos.data_inicio) - new Date(a.eventos.data_inicio) || b.id - a.id; });
+    fotos = fotos.slice(0, 36);
+    if (!fotos.length) return;
+    var eventos = [];
+    fotos.forEach(function (f) { if (eventos.indexOf(f.eventos) < 0 && !eventos.some(function (e) { return e.id === f.eventos.id; })) eventos.push(f.eventos); });
     var lista = $('[data-galeria]');
     lista.className = 'galeria galeria--' + Math.min(fotos.length, 5);
     lista.innerHTML = fotos.map(function (f, i) {
-      return '<li class="revela" style="--i:' + (i % 4) + '"><button type="button" class="galeria__foto" data-foto="' + esc(f.imagem) + '" data-legenda="' + esc(f.legenda) + '">' +
-        imgGaleria(f.imagem, f.legenda || 'Fotografia da Brigada Noturna') +
-        (f.legenda ? '<span class="galeria__legenda">' + esc(f.legenda) + '</span>' : '') + '</button></li>';
+      var nome = f.eventos.titulo;
+      var texto = f.legenda ? f.legenda + ' · ' + nome : nome;
+      return '<li class="revela" style="--i:' + (i % 4) + '" data-evento="' + f.eventos.id + '"><button type="button" class="galeria__foto" data-foto="' + esc(f.imagem) + '" data-legenda="' + esc(texto) + '">' +
+        imgGaleria(f.imagem, texto) +
+        '<span class="galeria__legenda">' + (f.legenda ? esc(f.legenda) + ' <small>' + esc(nome) + '</small>' : esc(nome)) + '</span></button></li>';
     }).join('');
+    if (eventos.length > 1) {
+      var filtros = document.createElement('div');
+      filtros.className = 'galeria-filtros';
+      filtros.setAttribute('role', 'group');
+      filtros.setAttribute('aria-label', 'Filtrar fotos por evento');
+      filtros.innerHTML = '<button type="button" aria-pressed="true" data-filtro="">Todas</button>' + eventos.map(function (e) {
+        return '<button type="button" aria-pressed="false" data-filtro="' + e.id + '">' + esc(e.titulo) + '</button>';
+      }).join('');
+      lista.parentNode.insertBefore(filtros, lista);
+      filtros.addEventListener('click', function (ev) {
+        var b = ev.target.closest('[data-filtro]');
+        if (!b) return;
+        var id = b.getAttribute('data-filtro');
+        [].forEach.call(filtros.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+        var n = 0;
+        [].forEach.call(lista.children, function (li) {
+          var mostra = !id || li.getAttribute('data-evento') === id;
+          li.hidden = !mostra;
+          if (mostra) { n++; li.style.opacity = 1; li.style.transform = 'none'; }
+        });
+        lista.className = 'galeria galeria--' + Math.min(n, 5);
+        if (window.ScrollTrigger) window.ScrollTrigger.refresh();
+      });
+    }
     $('#galeria').hidden = false;
     $('#menu a[href="#galeria"]').hidden = false;
   }
@@ -233,7 +266,7 @@
   function arrancar() {
     var pedidos = [
       api('eventos?select=id,titulo,data_inicio,data_fim,local,descricao,so_mota,imagem&visivel=eq.true&order=data_inicio.desc&limit=60').then(desenharEventos),
-      api('galeria?select=imagem,legenda&order=ordem.asc,id.desc&limit=24').then(desenharGaleria),
+      api('galeria?select=id,imagem,legenda,eventos(id,titulo,data_inicio)&order=id.desc&limit=200').then(desenharGaleria),
       api('produtos?select=nome,descricao,preco,imagem,imagem_verso&visivel=eq.true&order=ordem.asc,id.asc').then(desenharLoja),
       api('rpc/perguntas_frequentes', { metodo: 'POST', corpo: '{}' }).then(desenharPerguntas),
     ].map(function (p) { return p.catch(function (e) { if (window.console) console.warn('Supabase:', e.message); }); });

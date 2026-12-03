@@ -441,6 +441,8 @@ function abrirDuvida(d) {
 }
 
 // ---------- Eventos ----------
+const nFotos = (e) => (e.galeria && e.galeria[0] ? e.galeria[0].count : 0);
+
 async function verEventos() {
   botaoCabeca('Novo evento', () => editarEvento());
   const cont = $('[data-conteudo]');
@@ -460,7 +462,7 @@ async function verEventos() {
         <div class="data-bloco"><strong>${d.getDate()}</strong><span>${MESES[d.getMonth()]}</span></div>
         <button class="botao-texto" data-editar="${e.id}"><strong>${esc(e.titulo)}</strong>
           <small>${esc(dataHora(e.data_inicio))} · ${esc(e.local)}</small>
-          <span class="etiquetas">${e.so_mota == 1 ? '<span class="etiqueta etiqueta--aviso">Só de mota</span>' : '<span class="etiqueta etiqueta--verde">Aberto a todos</span>'}${e.visivel == 1 ? '' : '<span class="etiqueta">Escondido</span>'}</span></button>
+          <span class="etiquetas">${e.so_mota == 1 ? '<span class="etiqueta etiqueta--aviso">Só de mota</span>' : '<span class="etiqueta etiqueta--verde">Aberto a todos</span>'}${e.visivel == 1 ? '' : '<span class="etiqueta">Escondido</span>'}${nFotos(e) ? `<span class="etiqueta">${nFotos(e)} foto${nFotos(e) > 1 ? 's' : ''}</span>` : ''}</span></button>
         <label class="interruptor" title="Visível no site"><input type="checkbox" data-visivel="${e.id}" ${e.visivel == 1 ? 'checked' : ''} aria-label="Visível no site: ${esc(e.titulo)}"><span></span></label>
       </div></div>`;
     };
@@ -506,7 +508,7 @@ function editarEvento(ev = null) {
         <label class="interruptor"><input type="checkbox" name="visivel" value="1" ${!ev || ev.visivel == 1 ? 'checked' : ''} aria-label="Visível no site"><span></span></label></div>
       <p class="erro-form" role="alert"></p>
     </form>`,
-    rodape: `${ev ? '<button class="botao botao--perigo" data-apagar>Apagar</button>' : '<span></span>'}
+    rodape: `${ev ? '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="botao botao--perigo" data-apagar>Apagar</button><button class="botao botao--sec" data-fotos-evento>' + icone('galeria') + 'Adicionar fotos</button></div>' : '<span></span>'}
       <button class="botao" type="submit" form="f-evento">Guardar</button>`,
     aoAbrir: (d) => { ligarCamposFoto(d); if (!ev) setTimeout(() => $('#ev-titulo', d).focus(), 250); },
   });
@@ -523,66 +525,140 @@ function editarEvento(ev = null) {
       verEventos();
     } catch (x) { erro.textContent = x.message; }
   });
+  const fotosEvento = $('[data-fotos-evento]', folha);
+  if (fotosEvento) fotosEvento.addEventListener('click', () => { folha.close(); escolherFotos(ev.id); });
   const apagar = $('[data-apagar]', folha);
   if (apagar) apagar.addEventListener('click', async () => {
-    if (!confirmar(`Apagar o evento “${ev.titulo}”?`)) return;
+    const n = nFotos(ev);
+    if (!confirmar(`Apagar o evento “${ev.titulo}”${n ? ` e as ${n} foto${n > 1 ? 's' : ''} da galeria deste evento` : ''}?`)) return;
     try { await api('evento_apagar', { id: ev.id }); folha.close(); avisar('Evento apagado.'); verEventos(); } catch (x) { avisar(x.message, true); }
   });
 }
 
-// ---------- Galeria ----------
+// ---------- Galeria (cada foto pertence a um evento) ----------
+const rotuloEvento = (e) => `${e.titulo} · ${dataCurta(e.data_inicio)}`;
+
 async function verGaleria() {
-  const input = document.createElement('input');
-  input.type = 'file';
-  input.accept = 'image/jpeg,image/png,image/webp';
-  input.multiple = true;
-  input.addEventListener('change', () => adicionarFotos([...input.files]));
-  botaoCabeca('Adicionar fotos', () => input.click());
+  botaoCabeca('Adicionar fotos', () => escolherFotos());
   const cont = $('[data-conteudo]');
   try {
     const { itens } = await api('galeria');
     if (!itens.length) {
-      cont.innerHTML = '<div class="vazio"><strong>A galeria está vazia.</strong><span>Adiciona fotos dos passeios e da concentração. Podes escolher várias de uma vez.</span></div>';
+      cont.innerHTML = '<div class="vazio"><strong>A galeria está vazia.</strong><span>Carrega em “Adicionar fotos”, escolhe o evento e as fotos. Também podes fazê-lo a partir de cada evento.</span></div>';
       return;
     }
-    cont.innerHTML = `<div class="grelha-fotos">${itens.map((f, i) => `
-      <button class="foto" data-i="${i}" aria-label="${esc(f.legenda || 'Foto sem legenda')}">
-        <img src="${esc(urlFoto(f.imagem))}" alt="" loading="lazy">${f.legenda ? `<span>${esc(f.legenda)}</span>` : ''}</button>`).join('')}</div>`;
-    $$('[data-i]', cont).forEach((b) => b.addEventListener('click', () => editarFoto(itens[b.dataset.i])));
+    // agrupar por evento, do mais recente para o mais antigo
+    const grupos = new Map();
+    itens.forEach((f) => {
+      const ev = f.eventos || { id: f.evento_id, titulo: 'Evento', data_inicio: f.criada_em };
+      if (!grupos.has(ev.id)) grupos.set(ev.id, { ev, fotos: [] });
+      grupos.get(ev.id).fotos.push(f);
+    });
+    const lista = [...grupos.values()].sort((a, b) => instante(b.ev.data_inicio) - instante(a.ev.data_inicio));
+    cont.innerHTML = lista.map((g) => `
+      <div class="grupo-fotos">
+        <div class="grupo-fotos__cabeca">
+          <h2 class="subtitulo">${esc(rotuloEvento(g.ev))} <span>· ${g.fotos.length} foto${g.fotos.length > 1 ? 's' : ''}</span></h2>
+          <button class="botao botao--sec botao--pequeno" data-adicionar-a="${g.ev.id}">${icone('mais')}Adicionar</button>
+        </div>
+        <div class="grelha-fotos">${g.fotos.map((f) => `
+          <button class="foto" data-foto-id="${f.id}" aria-label="${esc(f.legenda || 'Foto de ' + g.ev.titulo)}">
+            <img src="${esc(urlFoto(f.imagem))}" alt="" loading="lazy">${f.legenda ? `<span>${esc(f.legenda)}</span>` : ''}</button>`).join('')}</div>
+      </div>`).join('');
+    $$('[data-foto-id]', cont).forEach((b) => b.addEventListener('click', () => editarFoto(itens.find((f) => f.id == b.dataset.fotoId))));
+    $$('[data-adicionar-a]', cont).forEach((b) => b.addEventListener('click', () => escolherFotos(Number(b.dataset.adicionarA))));
   } catch (e) { erroLista(cont, e); }
 }
 
-async function adicionarFotos(ficheiros) {
-  if (!ficheiros.length) return;
-  avisar(`A enviar ${ficheiros.length} foto${ficheiros.length > 1 ? 's' : ''}…`);
-  let total = 0;
-  const erros = [];
-  // Envia de 3 em 3 para não ultrapassar os limites do servidor
-  for (let i = 0; i < ficheiros.length; i += 3) {
-    const fd = new FormData();
-    for (const f of ficheiros.slice(i, i + 3)) fd.append('fotos[]', await reduzirFoto(f));
-    try { const r = await api('galeria_adicionar', fd); total += r.adicionadas; erros.push(...r.erros); }
-    catch (e) { erros.push(e.message); }
+// Painel para adicionar fotos: 1) evento (obrigatório) 2) fotos 3) legenda (opcional)
+async function escolherFotos(eventoId = null) {
+  let eventos;
+  try { eventos = (await api('eventos')).itens; } catch (e) { avisar(e.message, true); return; }
+  if (!eventos.length) {
+    const folha = abrirFolha({
+      titulo: 'Adicionar fotos',
+      corpo: '<div class="vazio"><strong>Primeiro cria um evento.</strong><span>As fotos da galeria ficam sempre ligadas a um evento (um passeio, a concentração…).</span></div>',
+      rodape: '<span></span><button class="botao" data-ir-eventos>Criar evento</button>',
+    });
+    $('[data-ir-eventos]', folha).addEventListener('click', () => { folha.close(); irPara('eventos'); editarEvento(); });
+    return;
   }
-  if (total) avisar(`${total} foto${total > 1 ? 's adicionadas' : ' adicionada'} ao site.`);
-  if (erros.length) avisar(erros[0], true);
-  verGaleria();
+  const folha = abrirFolha({
+    titulo: 'Adicionar fotos',
+    corpo: `<form class="formulario" id="f-fotos" novalidate>
+      <div class="campo"><label for="fo-evento">Evento</label>
+        <select id="fo-evento" name="evento_id" required>
+          ${eventoId ? '' : '<option value="">Escolhe o evento…</option>'}
+          ${eventos.map((e) => `<option value="${e.id}" ${e.id === eventoId ? 'selected' : ''}>${esc(rotuloEvento(e))}</option>`).join('')}
+        </select>
+        <small>As fotos aparecem no site na galeria, com o nome deste evento.</small></div>
+      <div class="campo"><span class="rotulo">Fotos</span>
+        <label class="botao botao--sec escolher-varias">${icone('foto')}<span data-n-fotos>Escolher fotos</span>
+          <input type="file" name="fotos" accept="image/jpeg,image/png,image/webp" multiple hidden></label>
+        <div class="previas" data-previas></div></div>
+      <div class="campo"><label for="fo-legenda">Legenda <small>(opcional, igual para todas)</small></label>
+        <input id="fo-legenda" name="legenda" maxlength="160" placeholder="Ex.: Paragem no miradouro"></div>
+      <p class="erro-form" role="alert"></p>
+    </form>`,
+    rodape: '<span></span><button class="botao" type="submit" form="f-fotos">Enviar fotos</button>',
+  });
+  const form = $('#f-fotos', folha);
+  const input = form.querySelector('input[type=file]');
+  input.addEventListener('change', () => {
+    const n = input.files.length;
+    $('[data-n-fotos]', form).textContent = n ? `${n} foto${n > 1 ? 's' : ''} escolhida${n > 1 ? 's' : ''}` : 'Escolher fotos';
+    $('[data-previas]', form).innerHTML = [...input.files].slice(0, 12).map((f) => `<img src="${URL.createObjectURL(f)}" alt="">`).join('');
+  });
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const erro = $('.erro-form', form);
+    if (!form.evento_id.value) { erro.textContent = 'Escolhe o evento a que as fotos pertencem.'; form.evento_id.focus(); return; }
+    if (!input.files.length) { erro.textContent = 'Escolhe pelo menos uma foto.'; return; }
+    const ficheiros = [...input.files];
+    const destino = Number(form.evento_id.value);
+    const legenda = form.legenda.value;
+    const botao = $('[form=f-fotos]', folha);
+    botao.disabled = true;
+    let total = 0;
+    const erros = [];
+    for (let i = 0; i < ficheiros.length; i += 3) { // de 3 em 3
+      botao.textContent = `A enviar ${Math.min(i + 3, ficheiros.length)} de ${ficheiros.length}…`;
+      const fd = new FormData();
+      fd.append('evento_id', destino);
+      fd.append('legenda', legenda);
+      for (const f of ficheiros.slice(i, i + 3)) fd.append('fotos[]', await reduzirFoto(f));
+      try { const r = await api('galeria_adicionar', fd); total += r.adicionadas; erros.push(...r.erros); }
+      catch (e) { erros.push(e.message); }
+    }
+    folha.close();
+    if (total) avisar(`${total} foto${total > 1 ? 's adicionadas' : ' adicionada'} ao evento.`);
+    if (erros.length) avisar(erros[0], true);
+    if (S.aba === 'galeria') verGaleria(); else if (S.aba === 'eventos') verEventos();
+  });
 }
 
-function editarFoto(f) {
+async function editarFoto(f) {
+  let eventos = [];
+  try { eventos = (await api('eventos')).itens; } catch { /* mantém só o atual */ }
   const folha = abrirFolha({
     titulo: 'Foto da galeria',
     corpo: `<img class="foto-grande" src="${esc(urlFoto(f.imagem))}" alt="">
       <form class="formulario" id="f-foto" novalidate>
+        <div class="campo"><label for="foto-evento">Evento</label>
+          <select id="foto-evento" name="evento_id">
+            ${eventos.map((e) => `<option value="${e.id}" ${e.id === f.evento_id ? 'selected' : ''}>${esc(rotuloEvento(e))}</option>`).join('')}
+          </select></div>
         <div class="campo"><label for="legenda">Legenda <small>(opcional)</small></label>
-          <input id="legenda" name="legenda" maxlength="160" value="${esc(f.legenda)}" placeholder="Ex.: Concentração 2026"></div>
+          <input id="legenda" name="legenda" maxlength="160" value="${esc(f.legenda)}" placeholder="Ex.: Paragem no miradouro"></div>
       </form>`,
     rodape: `<button class="botao botao--perigo" data-apagar>Apagar foto</button><button class="botao" type="submit" form="f-foto">Guardar</button>`,
   });
   $('#f-foto', folha).addEventListener('submit', async (e) => {
     e.preventDefault();
-    try { await api('galeria_legenda', { id: f.id, legenda: e.target.legenda.value }); folha.close(); avisar('Legenda guardada.'); verGaleria(); }
-    catch (x) { avisar(x.message, true); }
+    try {
+      await api('galeria_legenda', { id: f.id, legenda: e.target.legenda.value, evento_id: e.target.evento_id.value });
+      folha.close(); avisar('Foto atualizada.'); verGaleria();
+    } catch (x) { avisar(x.message, true); }
   });
   $('[data-apagar]', folha).addEventListener('click', async () => {
     if (!confirmar('Apagar esta foto do site?')) return;

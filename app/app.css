@@ -221,3 +221,15 @@ svg.i--pequeno { width: 16px; height: 16px; vertical-align: -3px; }
 /* Ligação em texto (ex.: "Esqueci-me da palavra-passe") */
 .ligacao-texto { justify-self: center; padding: 8px; border: 0; background: none; color: var(--texto-2); font-size: .9rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .ligacao-texto:hover { color: var(--texto); }
+
+/* Galeria agrupada por evento */
+.grupo-fotos + .grupo-fotos { margin-top: 8px; }
+.grupo-fotos__cabeca { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 24px 0 10px; }
+.grupo-fotos__cabeca .subtitulo { margin: 0; color: var(--texto); letter-spacing: .06em; }
+.grupo-fotos__cabeca .subtitulo span { color: var(--texto-3); }
+.botao--pequeno { padding: 6px 12px; min-height: 34px; font-size: .85rem; }
+.escolher-varias { cursor: pointer; justify-content: center; }
+.previas { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; margin-top: 10px; }
+.previas:empty { display: none; }
+.previas img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
+.campo select { width: 100%; }
