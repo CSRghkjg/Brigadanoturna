@@ -1,11 +1,8 @@
-# Proteger ficheiros com palavras-passe e documentação interna
-<FilesMatch "^(config\.php|config\.example\.php|README\.md|\.gitignore)$">
-    Require all denied
-</FilesMatch>
+# Só é usado se o site estiver num alojamento Apache (ex.: dominios.pt).
+# Abrir sempre em HTTPS (necessário para instalar a app no telemóvel); não se aplica no computador local.
 Options -Indexes
-
-# Abrir sempre em HTTPS (necessário para instalar a app no telemóvel).
-# Não se aplica no computador local (XAMPP).
+AddDefaultCharset UTF-8
+AddType application/manifest+json .webmanifest
 <IfModule mod_rewrite.c>
     RewriteEngine On
     RewriteCond %{HTTPS} !=on
@@ -13,5 +10,6 @@ Options -Indexes
     RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
     RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 </IfModule>
-AddDefaultCharset UTF-8
-AddType application/manifest+json .webmanifest
+<FilesMatch "^README\.md$">
+    Require all denied
+</FilesMatch>

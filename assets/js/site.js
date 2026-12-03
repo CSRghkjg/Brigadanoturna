@@ -2,7 +2,8 @@
 // Animações com GSAP + ScrollTrigger e scroll suave com Lenis (em assets/vendor).
 // Se as bibliotecas não carregarem, ou se a pessoa pedir menos movimento no sistema,
 // o site funciona na mesma, sem animações.
-(function () {
+// dados.js chama esta função depois de pôr na página os dados do Supabase.
+window.BNiniciarSite = function () {
     'use strict';
 
     var html = document.documentElement;
@@ -233,8 +234,7 @@
             enviar.textContent = 'A enviar…';
             estado.className = 'formulario__estado';
             estado.textContent = '';
-            fetch(form.action, { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' }, credentials: 'same-origin' })
-                .then(function (r) { return r.json(); })
+            window.BNdados.enviarDuvida(new FormData(form))
                 .then(function (res) {
                     estado.className = 'formulario__estado' + (res.ok ? '' : ' erro');
                     estado.textContent = res.mensagem;
@@ -357,4 +357,4 @@
         window.scrollTo(0, 0);
         setTimeout(function () { irPara(id); }, 500);
     }
-})();
+};

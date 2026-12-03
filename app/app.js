@@ -4,19 +4,22 @@
 const raiz = document.getElementById('app');
 const avisos = document.getElementById('avisos');
 const S = { csrf: null, email: false, aba: 'duvidas', filtro: 'nova', novas: 0 };
+window.S = S;
 
 // ---------- Utilitários ----------
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
 const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-const paraData = (s) => new Date(String(s).replace(' ', 'T'));
+const instante = (s) => new Date(String(s).replace(' ', 'T'));
+const paraData = (s) => { const p = partesLisboa(instante(s)); return new Date(p.ano, p.mes, p.dia, p.h, p.m, p.s); };
 const dataCurta = (s) => paraData(s).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', year: 'numeric' });
 const dataHora = (s) => paraData(s).toLocaleString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const urlFoto = (c) => (c ? '../' + c : '');
+// fotos do site ficam em assets/ (um nível acima da app); as novas vêm do Supabase Storage (URL completo)
+const urlFoto = (c) => (!c ? '' : /^(https?:|blob:|data:)/.test(c) ? c : '../' + c);
 
 function haQuanto(s) {
-  const seg = (Date.now() - paraData(s).getTime()) / 1000;
+  const seg = (Date.now() - instante(s).getTime()) / 1000;
   if (seg < 60) return 'agora';
   if (seg < 3600) return `há ${Math.floor(seg / 60)} min`;
   if (seg < 86400) return `há ${Math.floor(seg / 3600)} h`;
@@ -48,25 +51,7 @@ function avisar(texto, erro = false) {
   setTimeout(() => el.remove(), erro ? 5000 : 3000);
 }
 
-async function api(acao, dados = {}) {
-  const fd = dados instanceof FormData ? dados : new FormData();
-  if (!(dados instanceof FormData)) for (const [k, v] of Object.entries(dados)) fd.append(k, v);
-  fd.set('acao', acao);
-  let r;
-  try {
-    r = await fetch('api.php', { method: 'POST', body: fd, credentials: 'same-origin', headers: S.csrf ? { 'X-CSRF': S.csrf } : {} });
-  } catch {
-    throw new Error('Sem ligação à internet.');
-  }
-  let json;
-  try { json = await r.json(); } catch { throw new Error('Resposta inválida do servidor.'); }
-  if (r.status === 401 && !['entrar', 'configurar'].includes(acao)) {
-    S.csrf = null;
-    mostrarEntrada(true);
-  }
-  if (!json.ok) throw new Error(json.mensagem || 'Ocorreu um erro.');
-  return json;
-}
+// api(acao, dados) está em supabase-api.js (fala com o Supabase)
 
 // Reduz fotos no telemóvel antes de enviar (mais rápido e evita limites do servidor)
 async function reduzirFoto(ficheiro, maximo = 1800) {
@@ -220,16 +205,20 @@ document.addEventListener('click', async (ev) => {
 });
 
 // ---------- Entrada ----------
-function mostrarEntrada(expirou = false, configurado = true) {
+function mostrarEntrada(expirou = false, configurado = true, aviso = '') {
   raiz.className = '';
   raiz.removeAttribute('aria-busy');
   raiz.innerHTML = `
     <main class="entrada"><div class="entrada__cartao">
       <img src="icons/icon-512.png" alt="Brigada Noturna">
       <h1>${configurado ? 'Área do<br>presidente' : 'Bem-vindo,<br>presidente'}</h1>
-      <p>${configurado ? (expirou ? 'A sessão terminou. Entra outra vez.' : 'Gere as dúvidas, os eventos, a galeria e a loja do site.')
-        : 'É a primeira vez que abres a app. Cria a palavra-passe que vais usar para entrar (mínimo 8 caracteres).'}</p>
+      <p>${aviso ? esc(aviso) : configurado ? (expirou ? 'A sessão terminou. Entra outra vez.' : 'Gere as dúvidas, os eventos, a galeria e a loja do site.')
+        : 'É a primeira vez que a app é aberta. Cria a conta do presidente com o teu email e uma palavra-passe (mínimo 8 caracteres).'}</p>
       <form novalidate>
+        <div class="campo">
+          <label for="em">Email</label>
+          <input id="em" name="email" type="email" autocomplete="username" required spellcheck="false">
+        </div>
         <div class="campo">
           <label for="pw">Palavra-passe</label>
           <input id="pw" name="password" type="password" autocomplete="${configurado ? 'current-password' : 'new-password'}" required minlength="8">
@@ -237,21 +226,28 @@ function mostrarEntrada(expirou = false, configurado = true) {
         ${configurado ? '' : `<div class="campo"><label for="pw2">Repetir palavra-passe</label>
           <input id="pw2" name="password2" type="password" autocomplete="new-password" required minlength="8"></div>`}
         <p class="erro-form" role="alert"></p>
-        <button class="botao botao--largo" type="submit">${configurado ? 'Entrar' : 'Criar e entrar'}</button>
+        <button class="botao botao--largo" type="submit">${configurado ? 'Entrar' : 'Criar conta e entrar'}</button>
+        ${configurado ? '<button type="button" class="ligacao-texto" data-recuperar>Esqueci-me da palavra-passe</button>' : ''}
       </form>
       <div data-bloco-instalar>${blocoInstalar()}</div>
     </div></main>`;
   const form = $('form', raiz);
-  $('#pw', form).focus();
+  $('#em', form).focus();
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const erro = $('.erro-form', form);
+    const email = form.email.value.trim();
     const pw = form.password.value;
+    if (!form.email.checkValidity()) { erro.textContent = 'Escreve um email válido.'; form.email.focus(); return; }
     if (!configurado && pw !== form.password2.value) { erro.textContent = 'As palavras-passe não são iguais.'; return; }
     if (pw.length < (configurado ? 1 : 8)) { erro.textContent = configurado ? 'Escreve a palavra-passe.' : 'Usa pelo menos 8 caracteres.'; return; }
     erro.textContent = '';
     try {
-      const r = await ocupado($('button', form), () => api(configurado ? 'entrar' : 'configurar', { password: pw }));
+      const r = await ocupado($('button[type=submit]', form), () => api(configurado ? 'entrar' : 'configurar', { email, password: pw }));
+      if (r.confirmar) {
+        mostrarEntrada(false, true, `Conta criada. Enviámos um email para ${email}: abre o link para confirmar e depois entra aqui.`);
+        return;
+      }
       S.csrf = r.csrf;
       iniciar();
     } catch (e) {
@@ -259,7 +255,48 @@ function mostrarEntrada(expirou = false, configurado = true) {
       form.password.select();
     }
   });
+  const recuperar = $('[data-recuperar]', form);
+  if (recuperar) recuperar.addEventListener('click', async () => {
+    const erro = $('.erro-form', form);
+    if (!form.email.checkValidity() || !form.email.value) { erro.textContent = 'Escreve primeiro o teu email, em cima.'; form.email.focus(); return; }
+    try {
+      await api('recuperar', { email: form.email.value.trim() });
+      erro.textContent = '';
+      avisar('Se o email estiver certo, vais receber um link para escolher uma nova palavra-passe.');
+    } catch (e) { erro.textContent = e.message; }
+  });
 }
+
+// Chamado quando a pessoa abre o link de "nova palavra-passe" do email
+window.BNmostrarNovaPassword = () => {
+  raiz.className = '';
+  raiz.innerHTML = `
+    <main class="entrada"><div class="entrada__cartao">
+      <img src="icons/icon-512.png" alt="Brigada Noturna">
+      <h1>Nova<br>palavra-passe</h1>
+      <p>Escolhe a nova palavra-passe (mínimo 8 caracteres).</p>
+      <form novalidate>
+        <div class="campo"><label for="np">Nova palavra-passe</label><input id="np" name="nova" type="password" autocomplete="new-password" minlength="8" required></div>
+        <div class="campo"><label for="np2">Repetir</label><input id="np2" name="nova2" type="password" autocomplete="new-password" minlength="8" required></div>
+        <p class="erro-form" role="alert"></p>
+        <button class="botao botao--largo" type="submit">Guardar e entrar</button>
+      </form>
+    </div></main>`;
+  const form = $('form', raiz);
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const erro = $('.erro-form', form);
+    if (form.nova.value.length < 8) { erro.textContent = 'Usa pelo menos 8 caracteres.'; return; }
+    if (form.nova.value !== form.nova2.value) { erro.textContent = 'As palavras-passe não são iguais.'; return; }
+    try {
+      await ocupado($('button', form), () => api('nova_password', { nova: form.nova.value }));
+      history.replaceState(null, '', location.pathname);
+      avisar('Palavra-passe alterada.');
+      iniciar();
+    } catch (e) { erro.textContent = e.message; }
+  });
+};
+window.BNsessaoTerminada = () => { S.csrf = null; mostrarEntrada(true); };
 
 // ---------- Estrutura principal ----------
 const ABAS = [
@@ -415,8 +452,8 @@ async function verEventos() {
       return;
     }
     const agora = Date.now() - 6 * 3600e3;
-    const futuros = itens.filter((e) => paraData(e.data_fim || e.data_inicio) >= agora).reverse();
-    const passados = itens.filter((e) => paraData(e.data_fim || e.data_inicio) < agora);
+    const futuros = itens.filter((e) => instante(e.data_fim || e.data_inicio) >= agora).reverse();
+    const passados = itens.filter((e) => instante(e.data_fim || e.data_inicio) < agora);
     const linha = (e) => {
       const d = paraData(e.data_inicio);
       return `<div class="cartao ${passados.includes(e) ? 'passado' : ''}"><div class="linha-evento">
@@ -630,10 +667,10 @@ function verDefinicoes() {
   const cont = $('[data-conteudo]');
   cont.innerHTML = `
     <div class="lista">
-      <div class="cartao"><strong>Email automático</strong>
+      <div class="cartao"><strong>Respostas por email</strong>
         <span class="cartao__texto" style="-webkit-line-clamp:unset">${S.email
           ? 'Configurado. As respostas são enviadas diretamente para quem perguntou.'
-          : 'Não configurado. Ao responder, a app abre o teu programa de email com a resposta escrita. Para envio automático, preenche a secção "smtp" no ficheiro config.php do servidor.'}</span></div>
+          : 'Ao responder a uma dúvida, a app abre o teu programa de email com a resposta já escrita: só tens de carregar em Enviar.'}</span></div>
       <div class="cartao"><strong>Instalar a app</strong>
         ${instalada() ? '<span class="cartao__texto" style="-webkit-line-clamp:unset">Já estás a usar a app instalada.</span>'
           : `<div data-bloco-instalar>${blocoInstalar() || '<span class="cartao__texto" style="-webkit-line-clamp:unset">No Chrome ou Edge, carrega no ícone de instalar na barra de endereço. No iPhone, usa o Safari: Partilhar → Adicionar ao ecrã principal.</span>'}</div>`}</div>

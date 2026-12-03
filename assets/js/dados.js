@@ -1,0 +1,248 @@
+// Brigada Noturna: vai buscar ao Supabase os eventos, a galeria, a loja e as perguntas
+// frequentes, põe-nos na página e depois arranca as animações (site.js).
+// Usa a API REST do Supabase com a chave pública; sem bibliotecas extra.
+(function () {
+  'use strict';
+
+  var C = window.BN_CONFIG;
+  var MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  var MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+  var DIAS = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+  var $ = function (s) { return document.querySelector(s); };
+
+  function esc(t) {
+    return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function quebras(t) { return esc(t).replace(/\n/g, '<br>'); }
+  function dois(n) { return (n < 10 ? '0' : '') + n; }
+
+  // As datas mostram-se SEMPRE na hora de Portugal (os eventos são em Guimarães),
+  // seja qual for o fuso horário de quem abre o site. lx() devolve um objeto com os
+  // mesmos métodos de uma data normal, mas em hora de Lisboa.
+  var FMT = (function () {
+    try { return new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Lisbon', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); }
+    catch (e) { return null; }
+  })();
+  function lx(valor) {
+    var d = new Date(valor);
+    if (!FMT || !FMT.formatToParts) return d;
+    var p = {};
+    FMT.formatToParts(d).forEach(function (x) { p[x.type] = x.value; });
+    var ano = +p.year, mes = +p.month - 1, dia = +p.day, h = +p.hour % 24, m = +p.minute;
+    return {
+      getFullYear: function () { return ano; }, getMonth: function () { return mes; }, getDate: function () { return dia; },
+      getHours: function () { return h; }, getMinutes: function () { return m; },
+      getDay: function () { return new Date(Date.UTC(ano, mes, dia)).getUTCDay(); },
+      toDateString: function () { return ano + '-' + mes + '-' + dia; },
+    };
+  }
+  function hora(d) { return dois(d.getHours()) + ':' + dois(d.getMinutes()); }
+  function maiuscula(t) { return t.charAt(0).toUpperCase() + t.slice(1); }
+  function diaLongo(d) { return DIAS[d.getDay()] + ', ' + d.getDate() + ' de ' + MESES[d.getMonth()]; }
+  function mesmoDia(a, b) { return a.toDateString() === b.toDateString(); }
+
+  // "Sexta-feira, 31 de julho · 18:00 → domingo, 2 de agosto · 11:00"
+  function quando(ev) {
+    var ini = lx(ev.data_inicio);
+    var texto = maiuscula(diaLongo(ini)) + ' de ' + ini.getFullYear() + ' · ' + hora(ini);
+    if (ev.data_fim) {
+      var fim = lx(ev.data_fim);
+      texto = mesmoDia(ini, fim)
+        ? texto + ' às ' + hora(fim)
+        : maiuscula(diaLongo(ini)) + ' · ' + hora(ini) + ' → ' + diaLongo(fim) + ' · ' + hora(fim);
+    }
+    return texto;
+  }
+  function linkMapa(local) { return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(local); }
+
+  // Fotos da loja que vieram com o site têm versões WebP em 3 tamanhos; as carregadas na app não.
+  function imgProduto(caminho, alt, classe) {
+    var comum = ' class="' + classe + '" alt="' + esc(alt) + '" width="1200" height="1500" loading="lazy" decoding="async"';
+    var m = /^(assets\/img\/loja\/[\w-]+)\.jpg$/.exec(caminho || '');
+    if (!m) return '<img src="' + esc(caminho) + '"' + comum + '>';
+    var b = m[1], tam = '(max-width: 600px) 92vw, (max-width: 1040px) 46vw, 380px';
+    return '<picture><source type="image/webp" srcset="' + b + '-600.webp 600w, ' + b + '-900.webp 900w, ' + b + '-1200.webp 1200w" sizes="' + tam + '">' +
+      '<img src="' + b + '-600.jpg" srcset="' + b + '-600.jpg 600w, ' + esc(caminho) + ' 1200w" sizes="' + tam + '"' + comum + '></picture>';
+  }
+  function imgGaleria(caminho, alt) {
+    var img = '<img src="' + esc(caminho) + '" alt="' + esc(alt) + '" loading="lazy" decoding="async">';
+    return /^assets\/img\/hero-\d+\.jpg$/.test(caminho)
+      ? '<picture><source type="image/webp" srcset="' + caminho.replace(/\.jpg$/, '.webp') + '">' + img + '</picture>'
+      : img;
+  }
+
+  // ---------- Supabase (REST) ----------
+  function api(caminho, opcoes) {
+    opcoes = opcoes || {};
+    var cab = { apikey: C.supabaseChave, 'Content-Type': 'application/json' };
+    for (var k in opcoes.cabecalhos || {}) cab[k] = opcoes.cabecalhos[k];
+    return fetch(C.supabaseUrl + '/rest/v1/' + caminho, { method: opcoes.metodo || 'GET', headers: cab, body: opcoes.corpo })
+      .then(function (r) {
+        if (r.status === 204 || r.status === 201) return null;
+        return r.json().then(function (j) {
+          if (!r.ok) { var e = new Error(j.message || 'Erro'); e.codigo = j.code; throw e; }
+          return j;
+        });
+      });
+  }
+
+  // ---------- Pôr os dados na página ----------
+  function desenharEventos(eventos) {
+    var limite = Date.now() - 6 * 3600e3;
+    var fimDe = function (e) { return new Date(e.data_fim || e.data_inicio).getTime(); };
+    var proximos = eventos.filter(function (e) { return fimDe(e) >= limite; })
+      .sort(function (a, b) { return new Date(a.data_inicio) - new Date(b.data_inicio); }).slice(0, 12);
+    var passados = eventos.filter(function (e) { return fimDe(e) < limite; })
+      .sort(function (a, b) { return new Date(b.data_inicio) - new Date(a.data_inicio); }).slice(0, 8);
+
+    var p = proximos[0];
+    if (p) {
+      var d = lx(p.data_inicio);
+      var cartao = $('[data-proximo]');
+      cartao.innerHTML =
+        '<span class="proximo__rotulo"><span class="ponto" aria-hidden="true"></span>Próxima saída</span>' +
+        '<span class="proximo__titulo">' + esc(p.titulo) + '</span>' +
+        '<span class="proximo__info">' + d.getDate() + ' ' + MESES_CURTOS[d.getMonth()] + ' · ' + hora(d) + ' · ' + esc(p.local) + '</span>' +
+        '<span class="proximo__acesso">' + (p.so_mota ? 'Passeio: só de mota' : 'Aberto a todos, com ou sem mota') + '</span>';
+      cartao.hidden = false;
+    }
+
+    var agenda = $('[data-agenda]');
+    if (proximos.length) {
+      agenda.innerHTML = proximos.map(function (ev, i) {
+        var d = lx(ev.data_inicio);
+        return '<li class="evento revela' + (i === 0 ? ' evento--proximo' : '') + '">' +
+          '<div class="evento__data" aria-hidden="true"><span class="evento__dia">' + dois(d.getDate()) + '</span>' +
+          '<span class="evento__mes">' + MESES_CURTOS[d.getMonth()] + ' ' + d.getFullYear() + '</span></div>' +
+          '<div class="evento__corpo"><div class="evento__selos">' +
+          (i === 0 ? '<span class="evento__selo">A seguir</span>' : '') +
+          (ev.so_mota
+            ? '<span class="selo-acesso selo-acesso--mota" title="Passeio: só participa quem vem de mota">Só de mota</span>'
+            : '<span class="selo-acesso" title="Qualquer pessoa pode participar, com ou sem mota">Aberto a todos</span>') +
+          '</div><h3 class="evento__titulo">' + esc(ev.titulo) + '</h3>' +
+          '<p class="evento__quando"><time datetime="' + esc(ev.data_inicio) + '">' + esc(quando(ev)) + '</time></p>' +
+          (ev.descricao ? '<p class="evento__desc">' + quebras(ev.descricao) + '</p>' : '') +
+          '<div class="evento__acoes">' +
+          '<a class="ligacao" href="' + linkMapa(ev.local) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>' + esc(ev.local) + '</a>' +
+          '<a class="ligacao" href="#eventos" data-calendario="' + ev.id + '"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Guardar no calendário</a>' +
+          '</div></div>' +
+          (ev.imagem ? '<img class="evento__img" src="' + esc(ev.imagem) + '" alt="" loading="lazy">' : '') +
+          '</li>';
+      }).join('');
+      agenda.hidden = false;
+      $('[data-sem-eventos]').hidden = true;
+    }
+    if (passados.length) {
+      $('[data-passados] ul').innerHTML = passados.map(function (ev) {
+        var d = lx(ev.data_inicio);
+        return '<li><span>' + dois(d.getDate()) + ' ' + MESES_CURTOS[d.getMonth()] + ' ' + d.getFullYear() + '</span> ' + esc(ev.titulo) + '</li>';
+      }).join('');
+      $('[data-passados]').hidden = false;
+    }
+    window.BNdados.eventos = proximos;
+  }
+
+  function desenharGaleria(fotos) {
+    if (!fotos.length) return;
+    var lista = $('[data-galeria]');
+    lista.className = 'galeria galeria--' + Math.min(fotos.length, 5);
+    lista.innerHTML = fotos.map(function (f, i) {
+      return '<li class="revela" style="--i:' + (i % 4) + '"><button type="button" class="galeria__foto" data-foto="' + esc(f.imagem) + '" data-legenda="' + esc(f.legenda) + '">' +
+        imgGaleria(f.imagem, f.legenda || 'Fotografia da Brigada Noturna') +
+        (f.legenda ? '<span class="galeria__legenda">' + esc(f.legenda) + '</span>' : '') + '</button></li>';
+    }).join('');
+    $('#galeria').hidden = false;
+    $('#menu a[href="#galeria"]').hidden = false;
+  }
+
+  function desenharLoja(produtos) {
+    if (!produtos.length) return;
+    $('[data-produtos]').innerHTML = produtos.map(function (p, i) {
+      var preco = p.preco != null ? '<p class="produto__preco">' + Number(p.preco).toFixed(2).replace('.', ',') + ' €</p>' : '';
+      return '<li class="produto revela" style="--i:' + (i % 3) + '">' +
+        '<div class="produto__fotos' + (p.imagem_verso ? ' produto__fotos--duas' : '') + '">' +
+        (p.imagem ? imgProduto(p.imagem, p.nome, 'produto__frente') : '') +
+        (p.imagem_verso ? imgProduto(p.imagem_verso, p.nome + ', costas', 'produto__verso') +
+          '<button type="button" class="produto__dica" data-virar aria-pressed="false">Ver costas</button>' : '') +
+        '</div><div class="produto__info"><h3>' + esc(p.nome) + '</h3>' + preco +
+        (p.descricao ? '<p class="produto__desc">' + esc(p.descricao) + '</p>' : '') +
+        '<a class="produto__pedir" href="#duvidas" data-pedir="' + esc(p.nome) + '">Pedir informação <span aria-hidden="true">→</span></a>' +
+        '</div></li>';
+    }).join('');
+    $('#loja').hidden = false;
+    $('#menu a[href="#loja"]').hidden = false;
+  }
+
+  function desenharPerguntas(lista) {
+    if (!lista.length) return;
+    $('[data-faq]').innerHTML = '<h3>Perguntas frequentes</h3>' + lista.map(function (q) {
+      return '<details><summary>' + esc(q.pergunta) + '</summary><p>' + quebras(q.resposta) + '</p></details>';
+    }).join('');
+    $('[data-faq]').hidden = false;
+  }
+
+  // ---------- Calendário (.ics) gerado no browser ----------
+  function icsTexto(t) { return String(t || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
+  function icsData(d) { return new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }
+  document.addEventListener('click', function (ev) {
+    var a = ev.target.closest('[data-calendario]');
+    if (!a) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    var e = (window.BNdados.eventos || []).filter(function (x) { return String(x.id) === a.getAttribute('data-calendario'); })[0];
+    if (!e) return;
+    var fim = e.data_fim || new Date(new Date(e.data_inicio).getTime() + 3 * 3600e3).toISOString();
+    var linhas = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Brigada Noturna//Site//PT', 'BEGIN:VEVENT',
+      'UID:evento-' + e.id + '@brigadanoturna', 'DTSTAMP:' + icsData(new Date()), 'DTSTART:' + icsData(e.data_inicio),
+      'DTEND:' + icsData(fim), 'SUMMARY:' + icsTexto('Brigada Noturna: ' + e.titulo), 'LOCATION:' + icsTexto(e.local),
+      'DESCRIPTION:' + icsTexto(e.descricao), 'END:VEVENT', 'END:VCALENDAR'];
+    var url = URL.createObjectURL(new Blob([linhas.join('\r\n') + '\r\n'], { type: 'text/calendar;charset=utf-8' }));
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = 'brigada-noturna-evento-' + e.id + '.ics';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  }, true);
+
+  // ---------- Enviar dúvida ----------
+  function enviarDuvida(formData) {
+    if (formData.get('website')) return Promise.resolve({ ok: true, mensagem: 'Mensagem enviada.' }); // armadilha anti-robôs
+    var assunto = formData.get('assunto');
+    var corpo = {
+      nome: String(formData.get('nome') || '').trim(),
+      email: String(formData.get('email') || '').trim(),
+      mensagem: (assunto ? '[' + assunto + '] ' : '') + String(formData.get('mensagem') || '').trim(),
+    };
+    return api('duvidas', { metodo: 'POST', corpo: JSON.stringify(corpo), cabecalhos: { Prefer: 'return=minimal' } })
+      .then(function () { return { ok: true, mensagem: 'Mensagem enviada. Vamos responder para o teu email.' }; })
+      .catch(function (e) {
+        if (e.codigo === 'P0001') return { ok: false, mensagem: e.message };
+        if (e.codigo === '23514') return { ok: false, mensagem: 'Verifica o email e o tamanho da mensagem.' };
+        if (e instanceof TypeError) return { ok: false, mensagem: 'Sem ligação. Tenta outra vez daqui a pouco.' };
+        return { ok: false, mensagem: 'Não foi possível enviar agora. Tenta mais tarde.' };
+      });
+  }
+
+  window.BNdados = { enviarDuvida: enviarDuvida, eventos: [] };
+
+  // ---------- Arranque ----------
+  function arrancar() {
+    var pedidos = [
+      api('eventos?select=id,titulo,data_inicio,data_fim,local,descricao,so_mota,imagem&visivel=eq.true&order=data_inicio.desc&limit=60').then(desenharEventos),
+      api('galeria?select=imagem,legenda&order=ordem.asc,id.desc&limit=24').then(desenharGaleria),
+      api('produtos?select=nome,descricao,preco,imagem,imagem_verso&visivel=eq.true&order=ordem.asc,id.asc').then(desenharLoja),
+      api('rpc/perguntas_frequentes', { metodo: 'POST', corpo: '{}' }).then(desenharPerguntas),
+    ].map(function (p) { return p.catch(function (e) { if (window.console) console.warn('Supabase:', e.message); }); });
+    // Arranca as animações quando os dados chegarem (ou ao fim de 4 s, se a ligação estiver lenta)
+    var arrancou = false;
+    var iniciar = function () { if (!arrancou) { arrancou = true; window.BNiniciarSite(); } };
+    Promise.all(pedidos).then(iniciar);
+    setTimeout(iniciar, 4000);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arrancar);
+  else arrancar();
+})();

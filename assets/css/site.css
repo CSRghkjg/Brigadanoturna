@@ -39,6 +39,7 @@ body {
     overflow-x: hidden;
 }
 img { max-width: 100%; display: block; }
+[hidden] { display: none !important; }
 a { color: inherit; }
 h1, h2, h3 { margin: 0; line-height: 1; }
 p { margin: 0; }

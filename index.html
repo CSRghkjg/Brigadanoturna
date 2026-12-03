@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="pt-PT">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Brigada Noturna · Grupo Motard de Guimarães</title>
+    <meta name="description" content="Grupo motard de Aldão, Guimarães. Passeios de mota pela região e, todos os verões, a concentração em São Torcato, aberta a todos.">
+    <meta name="theme-color" content="#0c0c0d">
+    <meta property="og:title" content="Brigada Noturna · Grupo Motard de Guimarães">
+    <meta property="og:description" content="Grupo motard de Aldão, Guimarães. Passeios de mota pela região e, todos os verões, a concentração em São Torcato, aberta a todos.">
+    <meta property="og:image" content="assets/img/hero-1280.jpg">
+    <link rel="icon" href="assets/img/favicon.png" type="image/png">
+    <link rel="apple-touch-icon" href="app/icons/apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=Big+Shoulders+Display:wght@700;800;900&display=swap" rel="stylesheet">
+    <link rel="preload" as="image" type="image/webp" href="assets/img/hero-1280.webp" imagesrcset="assets/img/hero-768.webp 768w, assets/img/hero-1280.webp 1280w, assets/img/hero-2048.webp 2048w" imagesizes="100vw" fetchpriority="high">
+    <link rel="stylesheet" href="assets/css/site.css?v=7">
+    <link rel="preconnect" href="https://xcrhirnolutbzrlpzdwz.supabase.co" crossorigin>
+    <script>
+        // Prepara as animações de entrada antes de a página aparecer.
+        // Se o JavaScript falhar, tudo fica visível ao fim de 3 segundos.
+        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            document.documentElement.classList.add('js-anim');
+            setTimeout(function () { document.documentElement.classList.remove('js-anim'); }, 3000);
+        }
+    </script>
+</head>
+<body>
+<a class="saltar" href="#conteudo">Saltar para o conteúdo</a>
+
+<header class="topo" data-topo>
+    <div class="topo__dentro">
+        <a class="marca" href="#inicio" aria-label="Brigada Noturna, início">
+            <picture><source type="image/webp" srcset="assets/img/logo-96.webp"><img src="assets/img/logo-96.png" alt="" width="44" height="44"></picture>
+            <span>Brigada<br>Noturna</span>
+        </a>
+        <nav class="menu" id="menu" aria-label="Principal">
+            <a href="#sobre" style="--i:0">Sobre</a>
+            <a href="#eventos" style="--i:1">Eventos</a>
+            <a href="#galeria" style="--i:2" hidden>Galeria</a>
+            <a href="#loja" style="--i:3" hidden>Loja</a>
+            <a href="#local" style="--i:4">Onde estamos</a>
+            <a href="#duvidas" class="menu__cta" style="--i:5">Fala connosco</a>
+        </nav>
+        <button class="menu-botao" type="button" aria-expanded="false" aria-controls="menu" data-menu-botao>
+            <span class="menu-botao__linhas" aria-hidden="true"></span>
+            <span class="sr">Abrir menu</span>
+        </button>
+    </div>
+    <span class="progresso" data-progresso aria-hidden="true"></span>
+</header>
+
+<main id="conteudo">
+
+    <!-- INÍCIO -->
+    <section class="hero" id="inicio">
+        <picture>
+            <source type="image/webp" srcset="assets/img/hero-768.webp 768w, assets/img/hero-1280.webp 1280w, assets/img/hero-2048.webp 2048w" sizes="100vw">
+            <img class="hero__foto"
+             src="assets/img/hero-1280.jpg"
+             srcset="assets/img/hero-768.jpg 768w, assets/img/hero-1280.jpg 1280w, assets/img/hero-2048.jpg 2048w"
+             sizes="100vw" alt="Motas alinhadas à noite em frente ao Santuário de São Torcato, durante a concentração" fetchpriority="high" decoding="async">
+        </picture>
+        <div class="hero__sombra" aria-hidden="true"></div>
+        <div class="hero__conteudo">
+            <p class="etiqueta entra" style="--i:0">Grupo Motard · Guimarães</p>
+            <h1 class="hero__titulo entra" style="--i:1">Brigada<br>Noturna</h1>
+            <p class="hero__slogan entra" style="--i:2">Saímos quando a cidade se deita.</p>
+            <p class="hero__intro entra" style="--i:3">Grupo motard de Aldão, Guimarães. Passeios de mota pela região e, todos os verões, a concentração em São Torcato, aberta a todos.</p>
+        </div>
+        <a class="proximo entra" style="--i:4" href="#eventos" data-proximo hidden></a>
+        <div class="estrada" aria-hidden="true"></div>
+    </section>
+
+    <!-- SOBRE -->
+    <section class="secao" id="sobre">
+        <div class="contentor">
+            <p class="km revela">Km 01 <span>Quem somos</span></p>
+            <div class="sobre">
+                <h2 class="titulo revela">Amigos, motas e estrada. Por esta ordem.</h2>
+                <div class="sobre__texto revela">
+<p>A Brigada Noturna nasceu em Guimarães de um grupo de amigos que gostava de andar de mota à noite, quando as estradas ficam livres e o calor do dia já passou.</p>
+                    <p>Hoje organizamos passeios ao longo do ano, convívios e a nossa concentração anual em São Torcato, que já vai na 12.ª edição, com entrada livre e possibilidade de acampar.</p>
+                    <p>Os passeios são para quem vem de mota, de qualquer marca e cilindrada. A concentração e os convívios são abertos a todos, com ou sem mota. Se tens dúvidas, escreve-nos no fim da página.</p>
+                </div>
+            </div>
+            <ul class="pilares">
+<li class="pilar revela" style="--i:0">
+                    <span class="pilar__n" aria-hidden="true">01</span>
+                    <h3>Passeios de mota</h3>
+                    <p>Saídas em grupo pelas estradas do Minho, ao ritmo de todos. Só é preciso vir de mota.</p>
+                </li>
+                <li class="pilar revela" style="--i:1">
+                    <span class="pilar__n" aria-hidden="true">02</span>
+                    <h3>Concentração anual</h3>
+                    <p>Três dias em São Torcato, de sexta a domingo, com entrada livre e campismo.</p>
+                </li>
+                <li class="pilar revela" style="--i:2">
+                    <span class="pilar__n" aria-hidden="true">03</span>
+                    <h3>Portas abertas</h3>
+                    <p>Concentração e convívios abertos a todos, com ou sem mota.</p>
+                </li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- EVENTOS -->
+    <section class="secao secao--escura" id="eventos">
+        <div class="contentor">
+            <p class="km revela">Km 02 <span>Agenda</span></p>
+            <h2 class="titulo revela">Próximos eventos</h2>
+
+            <ol class="agenda" data-agenda hidden></ol>
+            <div class="vazio revela" data-sem-eventos>
+                <p>Ainda não há saídas marcadas.</p>
+                <p>Anunciamos primeiro no <a href="https://www.instagram.com/brigadanoturna/" target="_blank" rel="noopener">Instagram</a> e no <a href="https://www.facebook.com/brigada.noturna/" target="_blank" rel="noopener">Facebook</a>.</p>
+            </div>
+
+            <div class="passados revela" data-passados hidden>
+                <h3>Já aconteceu</h3>
+                <ul></ul>
+            </div>
+        </div>
+    </section>
+
+    <!-- GALERIA (preenchida pelo dados.js) -->
+    <section class="secao" id="galeria" hidden>
+        <div class="contentor">
+            <p class="km revela">Km 03 <span>Galeria</span></p>
+            <h2 class="titulo revela">Da estrada</h2>
+            <ul class="galeria" data-galeria></ul>
+        </div>
+    </section>
+
+    <!-- LOJA (preenchida pelo dados.js) -->
+    <section class="secao secao--escura" id="loja" hidden>
+        <div class="contentor">
+            <p class="km revela">Km 04 <span>Material oficial</span></p>
+            <div class="loja__cabeca">
+                <h2 class="titulo revela">Veste as cores</h2>
+                <p class="loja__nota revela">Não vendemos online. O material oficial está disponível nos nossos eventos ou por encomenda: envia-nos uma mensagem com o que queres e o tamanho.</p>
+            </div>
+            <ul class="produtos" data-produtos></ul>
+        </div>
+    </section>
+
+    <!-- LOCAL -->
+    <section class="secao" id="local">
+        <div class="contentor local">
+            <div class="local__texto">
+                <p class="km revela">Km 05 <span>Onde estamos</span></p>
+                <h2 class="titulo revela">Parque de São Torcato</h2>
+                <p class="revela">É aqui, junto ao lago, que acontece a concentração anual: de sexta às 18:00 a domingo de manhã, com entrada livre e possibilidade de acampar.</p>
+                <p class="local__morada revela">Parque de São Torcato, 4800 Guimarães</p>
+                <a class="botao botao--contorno revela" href="https://www.google.com/maps/search/?api=1&amp;query=Parque+de+S%C3%A3o+Torcato+Guimar%C3%A3es" target="_blank" rel="noopener">Abrir no Google Maps</a>
+            </div>
+            <div class="local__mapa revela" data-mapa="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2989.126760780833!2d-8.262503124251209!3d41.479851490255285!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xd24e59eb4001e35%3A0x7431e79df5ffbdce!2sParque%20de%20S%C3%A3o%20Torcato!5e0!3m2!1spt-PT!2spt!4v1764863620458!5m2!1spt-PT!2spt">
+                <picture>
+                    <source type="image/webp" srcset="assets/img/hero-768.webp">
+                    <img class="mapa__fundo" src="assets/img/hero-768.jpg" alt="" loading="lazy" decoding="async">
+                </picture>
+                <button type="button" class="mapa__botao" data-mapa-abrir>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                    Ver mapa interativo
+                </button>
+                <p class="mapa__nota">O mapa do Google só carrega quando tocas no botão.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- DÚVIDAS -->
+    <section class="secao secao--escura" id="duvidas">
+        <div class="contentor duvidas">
+            <div>
+                <p class="km revela">Km 06 <span>Dúvidas</span></p>
+                <h2 class="titulo revela">Fala connosco</h2>
+                <p class="revela duvidas__intro">Queres vir a um passeio, encomendar material ou saber mais sobre a concentração? Escreve-nos e respondemos para o teu email.</p>
+
+                <div class="faq revela" data-faq hidden></div>
+            </div>
+
+            <form class="formulario revela" data-formulario novalidate>
+                <div class="armadilha" aria-hidden="true">
+                    <label>Não preencher <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+                </div>
+                <div class="campo">
+                    <label for="f-nome">Nome</label>
+                    <input id="f-nome" name="nome" type="text" autocomplete="name" required maxlength="100">
+                </div>
+                <div class="campo">
+                    <label for="f-email">Email</label>
+                    <input id="f-email" name="email" type="email" autocomplete="email" required maxlength="150" spellcheck="false">
+                </div>
+                <div class="campo">
+                    <label for="f-mensagem">Mensagem</label>
+                    <textarea id="f-mensagem" name="mensagem" rows="5" required maxlength="3000"></textarea>
+                </div>
+                <button class="botao" type="submit" data-enviar>Enviar mensagem</button>
+                <p class="formulario__estado" role="status" aria-live="polite" data-estado></p>
+            </form>
+        </div>
+    </section>
+</main>
+
+<footer class="rodape">
+    <div class="contentor rodape__dentro">
+        <div class="rodape__marca">
+            <picture><source type="image/webp" srcset="assets/img/logo-128.webp"><img src="assets/img/logo-128.png" alt="" width="64" height="64" loading="lazy" decoding="async"></picture>
+            <div>
+                <strong>Brigada Noturna</strong>
+                <span>Grupo Motard · Guimarães</span>
+            </div>
+        </div>
+        <ul class="rodape__links">
+            <li><a href="https://www.instagram.com/brigadanoturna/" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" class="cheio"/></svg>Instagram</a></li>
+            <li><a href="https://www.facebook.com/brigada.noturna/" target="_blank" rel="noopener">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v7h4v-7h3l1-4h-4V8z"/></svg>Facebook</a></li>
+            <li><a href="mailto:brigadanoturnapap@gmail.com">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>brigadanoturnapap@gmail.com</a></li>
+        </ul>
+        <p class="rodape__copy">© <span data-ano>2026</span> Brigada Noturna. Conduz com cuidado.</p>
+    </div>
+</footer>
+
+<dialog class="visor" data-visor aria-label="Fotografia ampliada">
+    <button type="button" class="visor__fechar" data-visor-fechar aria-label="Fechar">×</button>
+    <img src="" alt="" data-visor-img>
+    <p data-visor-legenda></p>
+</dialog>
+
+<script src="assets/vendor/gsap.min.js" defer></script>
+<script src="assets/vendor/ScrollTrigger.min.js" defer></script>
+<script src="assets/vendor/lenis.min.js" defer></script>
+<script src="assets/js/config.js?v=1" defer></script>
+<script src="assets/js/site.js?v=7" defer></script>
+<script src="assets/js/dados.js?v=1" defer></script>
+<script>document.querySelector('[data-ano]').textContent = new Date().getFullYear();</script>
+</body>
+</html>

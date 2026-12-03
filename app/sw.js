@@ -1,7 +1,7 @@
 // Service worker: permite instalar a app e abri-la rapidamente.
-// Os dados (API) nunca ficam guardados: vêm sempre do servidor.
-const VERSAO = 'bn-app-v5';
-const FICHEIROS = ['./', 'index.html', 'app.css?v=5', 'app.js?v=5', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+// Os dados nunca ficam guardados aqui: vêm sempre do Supabase (outro domínio, que o SW não interceta).
+const VERSAO = 'bn-app-v6';
+const FICHEIROS = ['./', 'index.html', 'app.css?v=6', 'app.js?v=6', 'supabase-api.js?v=2', '../assets/js/config.js?v=1', '../assets/vendor/supabase.js?v=2.45.4', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (ev) => {
   ev.waitUntil(caches.open(VERSAO).then((c) => c.addAll(FICHEIROS)).then(() => self.skipWaiting()));
