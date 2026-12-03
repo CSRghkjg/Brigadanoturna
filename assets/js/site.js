@@ -32,18 +32,13 @@ window.BNiniciarSite = function () {
         }
     }
 
-    // ---------- Topo: sólido, esconde ao descer (PC), barra de progresso ----------
+    // ---------- Topo: sólido, barra de progresso ----------
     var ultimoY = window.scrollY;
     function aoFazerScroll() {
         var y = window.scrollY;
         var max = document.documentElement.scrollHeight - window.innerHeight;
         topo.classList.toggle('solido', y > 40);
-        // No PC o topo esconde-se ao descer; no telemóvel fica sempre (botão do menu à mão)
-        if (!menuAberto && window.innerWidth > 880) {
-            if (y < 120 || y < ultimoY - 4) topo.classList.remove('escondido');
-            else if (y > ultimoY + 4) topo.classList.add('escondido');
-        }
-        if (window.innerWidth <= 880) topo.classList.remove('escondido');
+        // O menu fica sempre visível (no PC e no telemóvel)
         if (progresso) progresso.style.transform = 'scaleX(' + (max > 0 ? Math.min(1, y / max) : 0) + ')';
         ultimoY = y;
     }
