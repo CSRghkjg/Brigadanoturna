@@ -15,7 +15,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=Big+Shoulders+Display:wght@700;800;900&display=swap" rel="stylesheet">
     <link rel="preload" as="image" type="image/webp" href="assets/img/hero-1280.webp" imagesrcset="assets/img/hero-768.webp 768w, assets/img/hero-1280.webp 1280w, assets/img/hero-2048.webp 2048w" imagesizes="100vw" fetchpriority="high">
-    <link rel="stylesheet" href="assets/css/site.css?v=8">
+    <link rel="stylesheet" href="assets/css/site.css?v=9">
     <link rel="preconnect" href="https://xcrhirnolutbzrlpzdwz.supabase.co" crossorigin>
     <script>
         // Prepara as animações de entrada antes de a página aparecer.
@@ -155,16 +155,8 @@
                 <p class="local__morada revela">Parque de São Torcato, 4800 Guimarães</p>
                 <a class="botao botao--contorno revela" href="https://www.google.com/maps/search/?api=1&amp;query=Parque+de+S%C3%A3o+Torcato+Guimar%C3%A3es" target="_blank" rel="noopener">Abrir no Google Maps</a>
             </div>
-            <div class="local__mapa revela" data-mapa="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2989.126760780833!2d-8.262503124251209!3d41.479851490255285!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xd24e59eb4001e35%3A0x7431e79df5ffbdce!2sParque%20de%20S%C3%A3o%20Torcato!5e0!3m2!1spt-PT!2spt!4v1764863620458!5m2!1spt-PT!2spt">
-                <picture>
-                    <source type="image/webp" srcset="assets/img/hero-768.webp">
-                    <img class="mapa__fundo" src="assets/img/hero-768.jpg" alt="" loading="lazy" decoding="async">
-                </picture>
-                <button type="button" class="mapa__botao" data-mapa-abrir>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>
-                    Ver mapa interativo
-                </button>
-                <p class="mapa__nota">O mapa do Google só carrega quando tocas no botão.</p>
+            <div class="local__mapa revela carregado">
+                <iframe src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2989.126760780833!2d-8.262503124251209!3d41.479851490255285!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xd24e59eb4001e35%3A0x7431e79df5ffbdce!2sParque%20de%20S%C3%A3o%20Torcato!5e0!3m2!1spt-PT!2spt!4v1764863620458!5m2!1spt-PT!2spt" title="Mapa do Parque de São Torcato" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
             </div>
         </div>
     </section>
