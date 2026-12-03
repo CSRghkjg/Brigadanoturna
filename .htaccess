@@ -1,0 +1,7 @@
+# Proteger ficheiros com palavras-passe e documentação interna
+<FilesMatch "^(config\.php|config\.example\.php|README\.md|\.gitignore)$">
+    Require all denied
+</FilesMatch>
+Options -Indexes
+AddDefaultCharset UTF-8
+AddType application/manifest+json .webmanifest

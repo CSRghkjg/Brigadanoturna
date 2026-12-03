@@ -1,0 +1,692 @@
+// BN Presidente: app de gestão do site da Brigada Noturna
+'use strict';
+
+const raiz = document.getElementById('app');
+const avisos = document.getElementById('avisos');
+const S = { csrf: null, email: false, aba: 'duvidas', filtro: 'nova', novas: 0 };
+
+// ---------- Utilitários ----------
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (sel, el = document) => el.querySelector(sel);
+const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];
+const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const paraData = (s) => new Date(String(s).replace(' ', 'T'));
+const dataCurta = (s) => paraData(s).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', year: 'numeric' });
+const dataHora = (s) => paraData(s).toLocaleString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const urlFoto = (c) => (c ? '../' + c : '');
+
+function haQuanto(s) {
+  const seg = (Date.now() - paraData(s).getTime()) / 1000;
+  if (seg < 60) return 'agora';
+  if (seg < 3600) return `há ${Math.floor(seg / 60)} min`;
+  if (seg < 86400) return `há ${Math.floor(seg / 3600)} h`;
+  if (seg < 86400 * 7) return `há ${Math.floor(seg / 86400)} dias`;
+  return dataCurta(s);
+}
+
+const ICONES = {
+  duvidas: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+  eventos: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  galeria: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+  loja: '<path d="M4 7h16l-1.5 12a2 2 0 0 1-2 1.8h-9a2 2 0 0 1-2-1.8L4 7z"/><path d="M9 7a3 3 0 0 1 6 0"/>',
+  definicoes: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  site: '<path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/>',
+  sair: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+  mais: '<path d="M12 5v14M5 12h14"/>',
+  fechar: '<path d="M18 6 6 18M6 6l12 12"/>',
+  cima: '<path d="m18 15-6-6-6 6"/>',
+  baixo: '<path d="m6 9 6 6 6-6"/>',
+  foto: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="12" r="3.5"/>',
+};
+const icone = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONES[n]}</svg>`;
+
+function avisar(texto, erro = false) {
+  const el = document.createElement('div');
+  el.className = 'aviso' + (erro ? ' aviso--erro' : '');
+  el.textContent = texto;
+  avisos.appendChild(el);
+  setTimeout(() => el.remove(), erro ? 5000 : 3000);
+}
+
+async function api(acao, dados = {}) {
+  const fd = dados instanceof FormData ? dados : new FormData();
+  if (!(dados instanceof FormData)) for (const [k, v] of Object.entries(dados)) fd.append(k, v);
+  fd.set('acao', acao);
+  let r;
+  try {
+    r = await fetch('api.php', { method: 'POST', body: fd, credentials: 'same-origin', headers: S.csrf ? { 'X-CSRF': S.csrf } : {} });
+  } catch {
+    throw new Error('Sem ligação à internet.');
+  }
+  let json;
+  try { json = await r.json(); } catch { throw new Error('Resposta inválida do servidor.'); }
+  if (r.status === 401 && !['entrar', 'configurar'].includes(acao)) {
+    S.csrf = null;
+    mostrarEntrada(true);
+  }
+  if (!json.ok) throw new Error(json.mensagem || 'Ocorreu um erro.');
+  return json;
+}
+
+// Reduz fotos no telemóvel antes de enviar (mais rápido e evita limites do servidor)
+async function reduzirFoto(ficheiro, maximo = 1800) {
+  if (!ficheiro || !/^image\/(jpeg|png|webp)$/.test(ficheiro.type)) return ficheiro;
+  try {
+    const bmp = await createImageBitmap(ficheiro, { imageOrientation: 'from-image' });
+    const f = Math.min(1, maximo / Math.max(bmp.width, bmp.height));
+    if (f === 1 && ficheiro.size < 2.5e6) return ficheiro;
+    const c = document.createElement('canvas');
+    c.width = Math.round(bmp.width * f);
+    c.height = Math.round(bmp.height * f);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#141416';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.86));
+    return blob ? new File([blob], ficheiro.name.replace(/\.\w+$/, '') + '.jpg', { type: 'image/jpeg' }) : ficheiro;
+  } catch {
+    return ficheiro;
+  }
+}
+
+async function ocupado(botao, tarefa) {
+  const texto = botao.innerHTML;
+  botao.disabled = true;
+  botao.textContent = 'A guardar…';
+  try { return await tarefa(); } finally { botao.disabled = false; botao.innerHTML = texto; }
+}
+
+// ---------- Folha (formulários) ----------
+function abrirFolha({ titulo, corpo, rodape = '', aoAbrir }) {
+  const d = document.createElement('dialog');
+  d.className = 'folha';
+  d.setAttribute('aria-label', titulo);
+  d.innerHTML = `
+    <div class="folha__cabeca"><h2>${esc(titulo)}</h2>
+      <button type="button" class="botao-icone" data-fechar aria-label="Fechar">${icone('fechar')}</button></div>
+    <div class="folha__corpo">${corpo}</div>
+    ${rodape ? `<div class="folha__rodape">${rodape}</div>` : ''}`;
+  document.body.appendChild(d);
+  d.addEventListener('close', () => d.remove());
+  d.addEventListener('click', (ev) => { if (ev.target === d) d.close(); });
+  $('[data-fechar]', d).addEventListener('click', () => d.close());
+  if (typeof d.showModal === 'function') {
+    d.showModal();
+  } else {
+    // navegadores sem <dialog> (iOS < 15.4): mostra como painel fixo
+    d.setAttribute('open', '');
+    d.classList.add('folha--sem-dialog');
+    d.close = () => d.remove();
+  }
+  if (aoAbrir) aoAbrir(d);
+  return d;
+}
+
+function confirmar(texto) {
+  return window.confirm(texto);
+}
+
+// Campo para escolher foto com pré-visualização
+function campoFoto(nome, rotulo, atual, ajuda = '') {
+  return `<div class="campo" data-campo-foto="${nome}">
+    <span class="rotulo">${esc(rotulo)}</span>
+    <div class="escolher-foto">
+      ${atual ? `<img class="escolher-foto__pre" src="${esc(urlFoto(atual))}" alt="">` : `<div class="escolher-foto__pre">${icone('foto')}</div>`}
+      <div class="escolher-foto__acoes">
+        <label class="botao botao--sec">${atual ? 'Trocar foto' : 'Escolher foto'}
+          <input type="file" name="${nome}" accept="image/jpeg,image/png,image/webp"></label>
+        ${atual ? `<button type="button" class="botao botao--perigo" data-remover>Remover</button>` : ''}
+        <input type="hidden" name="remover_${nome}" value="0">
+      </div>
+    </div>
+    ${ajuda ? `<small>${esc(ajuda)}</small>` : ''}
+  </div>`;
+}
+function ligarCamposFoto(raizEl) {
+  $$('[data-campo-foto]', raizEl).forEach((c) => {
+    const input = $('input[type=file]', c);
+    const remover = $('input[type=hidden]', c);
+    input.addEventListener('change', () => {
+      const f = input.files[0];
+      if (!f) return;
+      const img = document.createElement('img');
+      img.className = 'escolher-foto__pre';
+      img.alt = '';
+      img.src = URL.createObjectURL(f);
+      $('.escolher-foto__pre', c).replaceWith(img);
+      remover.value = '0';
+    });
+    const b = $('[data-remover]', c);
+    if (b) b.addEventListener('click', () => {
+      remover.value = '1';
+      input.value = '';
+      $('.escolher-foto__pre', c).outerHTML = `<div class="escolher-foto__pre">${icone('foto')}</div>`;
+      b.remove();
+    });
+  });
+}
+async function dadosComFotos(form) {
+  const fd = new FormData(form);
+  for (const [k, v] of [...fd.entries()]) {
+    if (v instanceof File) {
+      if (!v.size) fd.delete(k);
+      else fd.set(k, await reduzirFoto(v));
+    }
+  }
+  return fd;
+}
+
+// ---------- Instalar a app ----------
+// Android e PC (Chrome/Edge): o navegador deixa mostrar um botão "Instalar".
+// iPhone/iPad: a Apple não deixa; instala-se pelo menu Partilhar do Safari, por isso mostra-se um guia.
+let pedidoInstalar = null;
+const ehIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const iosVersao = (() => { const m = navigator.userAgent.match(/OS (\d+)_(\d+)/); return m ? parseFloat(m[1] + '.' + m[2]) : 0; })();
+const noSafari = ehIOS && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(navigator.userAgent);
+const instalada = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+
+const ICONE_PARTILHAR = '<svg class="i i--pequeno" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
+
+function blocoInstalar() {
+  if (instalada()) return '';
+  if (pedidoInstalar) {
+    return `<div class="instalar"><strong>Instala a app</strong>
+      <span>Fica no ecrã principal e abre como uma app normal.</span>
+      <button type="button" class="botao" data-instalar>Instalar app</button></div>`;
+  }
+  if (ehIOS) {
+    const outroNavegador = !noSafari && iosVersao && iosVersao < 16.4;
+    return `<div class="instalar"><strong>Instalar no ${/iPad/.test(navigator.userAgent) || navigator.maxTouchPoints > 1 && !/iPhone/.test(navigator.userAgent) ? 'iPad' : 'iPhone'}</strong>
+      ${outroNavegador ? '<span>Abre esta página no <b>Safari</b> (neste iOS só o Safari instala apps).</span>' : ''}
+      <ol>
+        <li>Toca em <b>Partilhar</b> ${ICONE_PARTILHAR} ${noSafari ? 'na barra de baixo do Safari' : 'no menu do navegador'}.</li>
+        <li>Escolhe <b>Adicionar ao ecrã principal</b>.</li>
+        <li>Carrega em <b>Adicionar</b>. A app "BN Presidente" aparece junto às outras.</li>
+      </ol></div>`;
+  }
+  return '';
+}
+function atualizarInstalar() {
+  $$('[data-bloco-instalar]').forEach((el) => { el.innerHTML = blocoInstalar(); });
+}
+window.addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); pedidoInstalar = ev; atualizarInstalar(); });
+window.addEventListener('appinstalled', () => { pedidoInstalar = null; atualizarInstalar(); avisar('App instalada. Já a podes abrir no ecrã principal.'); });
+document.addEventListener('click', async (ev) => {
+  if (!ev.target.closest('[data-instalar]') || !pedidoInstalar) return;
+  pedidoInstalar.prompt();
+  try { await pedidoInstalar.userChoice; } catch { /* ignora */ }
+  pedidoInstalar = null;
+  atualizarInstalar();
+});
+
+// ---------- Entrada ----------
+function mostrarEntrada(expirou = false, configurado = true) {
+  raiz.className = '';
+  raiz.removeAttribute('aria-busy');
+  raiz.innerHTML = `
+    <main class="entrada"><div class="entrada__cartao">
+      <img src="icons/icon-512.png" alt="Brigada Noturna">
+      <h1>${configurado ? 'Área do<br>presidente' : 'Bem-vindo,<br>presidente'}</h1>
+      <p>${configurado ? (expirou ? 'A sessão terminou. Entra outra vez.' : 'Gere as dúvidas, os eventos, a galeria e a loja do site.')
+        : 'É a primeira vez que abres a app. Cria a palavra-passe que vais usar para entrar (mínimo 8 caracteres).'}</p>
+      <form novalidate>
+        <div class="campo">
+          <label for="pw">Palavra-passe</label>
+          <input id="pw" name="password" type="password" autocomplete="${configurado ? 'current-password' : 'new-password'}" required minlength="8">
+        </div>
+        ${configurado ? '' : `<div class="campo"><label for="pw2">Repetir palavra-passe</label>
+          <input id="pw2" name="password2" type="password" autocomplete="new-password" required minlength="8"></div>`}
+        <p class="erro-form" role="alert"></p>
+        <button class="botao botao--largo" type="submit">${configurado ? 'Entrar' : 'Criar e entrar'}</button>
+      </form>
+      <div data-bloco-instalar>${blocoInstalar()}</div>
+    </div></main>`;
+  const form = $('form', raiz);
+  $('#pw', form).focus();
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const erro = $('.erro-form', form);
+    const pw = form.password.value;
+    if (!configurado && pw !== form.password2.value) { erro.textContent = 'As palavras-passe não são iguais.'; return; }
+    if (pw.length < (configurado ? 1 : 8)) { erro.textContent = configurado ? 'Escreve a palavra-passe.' : 'Usa pelo menos 8 caracteres.'; return; }
+    erro.textContent = '';
+    try {
+      const r = await ocupado($('button', form), () => api(configurado ? 'entrar' : 'configurar', { password: pw }));
+      S.csrf = r.csrf;
+      iniciar();
+    } catch (e) {
+      erro.textContent = e.message;
+      form.password.select();
+    }
+  });
+}
+
+// ---------- Estrutura principal ----------
+const ABAS = [
+  ['duvidas', 'Dúvidas'],
+  ['eventos', 'Eventos'],
+  ['galeria', 'Galeria'],
+  ['loja', 'Loja'],
+  ['definicoes', 'Definições'],
+];
+
+function desenharEstrutura() {
+  raiz.className = 'app';
+  raiz.removeAttribute('aria-busy');
+  raiz.innerHTML = `
+    <nav class="lateral" aria-label="Secções">
+      <div class="lateral__marca"><img src="icons/icon-192.png" alt=""><div><strong>Brigada Noturna</strong><span>Área do presidente</span></div></div>
+      ${ABAS.slice(0, 4).map(([id, nome]) => `<button class="aba" data-aba="${id}">${icone(id)}<span>${nome}</span>${id === 'duvidas' ? '<span class="aba__contador" data-contador hidden></span>' : ''}</button>`).join('')}
+      <div class="lateral__fim">
+        <button class="aba" data-aba="definicoes">${icone('definicoes')}<span>Definições</span></button>
+        <a class="aba aba--sair" href="../" target="_blank" rel="noopener">${icone('site')}<span>Ver o site</span></a>
+      </div>
+    </nav>
+    <main class="principal"><header class="cabeca"><h1 data-titulo></h1><div data-acao-cabeca></div></header><div class="conteudo" data-conteudo></div></main>`;
+  $$('[data-aba]').forEach((b) => b.addEventListener('click', () => irPara(b.dataset.aba)));
+}
+
+function irPara(aba) {
+  S.aba = aba;
+  history.replaceState(null, '', '#' + aba);
+  $$('[data-aba]').forEach((b) => (b.dataset.aba === aba ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
+  $('[data-titulo]').textContent = ABAS.find(([id]) => id === aba)[1];
+  $('[data-acao-cabeca]').innerHTML = '';
+  $('[data-conteudo]').innerHTML = '';
+  window.scrollTo(0, 0);
+  ({ duvidas: verDuvidas, eventos: verEventos, galeria: verGaleria, loja: verLoja, definicoes: verDefinicoes })[aba]();
+}
+
+async function atualizarContador() {
+  try {
+    const r = await api('resumo');
+    S.novas = r.novas;
+    const c = $('[data-contador]');
+    if (c) { c.hidden = !r.novas; c.textContent = r.novas > 99 ? '99+' : r.novas; }
+    if ('setAppBadge' in navigator) r.novas ? navigator.setAppBadge(r.novas).catch(() => {}) : navigator.clearAppBadge().catch(() => {});
+  } catch { /* sem efeito */ }
+}
+
+function botaoCabeca(texto, acao) {
+  const b = document.createElement('button');
+  b.className = 'botao';
+  b.innerHTML = `${icone('mais')}<span>${esc(texto)}</span>`;
+  b.setAttribute('aria-label', texto);
+  b.addEventListener('click', acao);
+  $('[data-acao-cabeca]').replaceChildren(b);
+}
+
+function erroLista(el, e) {
+  el.innerHTML = `<div class="vazio"><strong>Não foi possível carregar.</strong><span>${esc(e.message)}</span></div>`;
+}
+
+// ---------- Dúvidas ----------
+async function verDuvidas() {
+  const cont = $('[data-conteudo]');
+  const filtros = [['nova', 'Por responder'], ['respondida', 'Respondidas'], ['arquivada', 'Arquivadas']];
+  cont.innerHTML = `<div class="filtros" role="group" aria-label="Filtrar dúvidas">
+      ${filtros.map(([id, n]) => `<button class="filtro" data-filtro="${id}" aria-pressed="${S.filtro === id}">${n}</button>`).join('')}
+    </div><div class="lista" data-lista><p class="sr">A carregar…</p></div>`;
+  $$('[data-filtro]', cont).forEach((b) => b.addEventListener('click', () => { S.filtro = b.dataset.filtro; verDuvidas(); }));
+  const lista = $('[data-lista]', cont);
+  try {
+    const { itens } = await api('duvidas', { estado: S.filtro });
+    atualizarContador();
+    if (!itens.length) {
+      lista.innerHTML = `<div class="vazio"><strong>${S.filtro === 'nova' ? 'Está tudo respondido.' : 'Nada aqui.'}</strong>
+        <span>${S.filtro === 'nova' ? 'Quando alguém escrever no site, a mensagem aparece aqui.' : ''}</span></div>`;
+      return;
+    }
+    lista.innerHTML = itens.map((d, i) => `
+      <button class="cartao ${d.estado === 'nova' ? 'cartao--nova' : ''}" data-i="${i}">
+        <span class="cartao__topo"><span class="cartao__nome">${esc(d.nome)}</span><span class="cartao__quando">${haQuanto(d.criada_em)}</span></span>
+        <span class="cartao__texto">${esc(d.mensagem)}</span>
+        ${d.publicar_faq == 1 ? '<span class="etiquetas"><span class="etiqueta etiqueta--verde">No site (FAQ)</span></span>' : ''}
+      </button>`).join('');
+    $$('[data-i]', lista).forEach((b) => b.addEventListener('click', () => abrirDuvida(itens[b.dataset.i])));
+  } catch (e) { erroLista(lista, e); }
+}
+
+function abrirDuvida(d) {
+  const respondida = d.estado === 'respondida';
+  const folha = abrirFolha({
+    titulo: d.nome,
+    corpo: `
+      <div class="meta"><a href="mailto:${esc(d.email)}">${esc(d.email)}</a><span>${esc(dataHora(d.criada_em))}</span></div>
+      <div class="mensagem-original">${esc(d.mensagem)}</div>
+      <form class="formulario" id="f-resposta" novalidate>
+        <div class="campo">
+          <label for="resposta">${respondida ? 'A tua resposta' : 'Responder'}</label>
+          <textarea id="resposta" name="resposta" rows="6" placeholder="Escreve a resposta…">${esc(d.resposta || '')}</textarea>
+          ${respondida ? `<small>Respondida ${esc(haQuanto(d.respondida_em))}. Se alterares e enviares, a pessoa recebe a nova resposta.</small>` : ''}
+        </div>
+        <div class="opcao"><div><span>Mostrar no site</span><small>Aparece nas perguntas frequentes (sem o nome nem o email).</small></div>
+          <label class="interruptor"><input type="checkbox" name="publicar_faq" value="1" ${d.publicar_faq == 1 ? 'checked' : ''} aria-label="Mostrar no site como pergunta frequente"><span></span></label></div>
+        ${S.email ? '' : '<p class="etiqueta etiqueta--aviso">O envio automático de emails não está configurado: ao enviar, abre-se o teu programa de email com a resposta já escrita.</p>'}
+        <p class="erro-form" role="alert"></p>
+      </form>`,
+    rodape: `
+      <div style="display:flex;gap:8px">
+        ${d.estado === 'arquivada' ? '<button class="botao botao--sec" data-estado="nova">Desarquivar</button>' : '<button class="botao botao--sec" data-estado="arquivada">Arquivar</button>'}
+        <button class="botao botao--perigo" data-apagar>Apagar</button>
+      </div>
+      <button class="botao" form="f-resposta" type="submit">Enviar resposta</button>`,
+  });
+  const form = $('#f-resposta', folha);
+  if (!respondida) setTimeout(() => form.resposta.focus(), 250);
+
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const erro = $('.erro-form', form);
+    if (!form.resposta.value.trim()) { erro.textContent = 'Escreve a resposta.'; form.resposta.focus(); return; }
+    try {
+      const r = await ocupado($('[form=f-resposta]', folha), () => api('duvida_responder', {
+        id: d.id, resposta: form.resposta.value, publicar_faq: form.publicar_faq.checked ? '1' : '0',
+      }));
+      folha.close();
+      if (r.enviado) avisar('Resposta enviada para ' + d.email);
+      else { avisar('Resposta guardada. Envia-a no teu email.'); window.location.href = r.mailto; }
+      verDuvidas();
+    } catch (e) { erro.textContent = e.message; }
+  });
+  $('[data-estado]', folha).addEventListener('click', async (ev) => {
+    try {
+      await api('duvida_estado', { id: d.id, estado: ev.currentTarget.dataset.estado });
+      folha.close();
+      avisar(ev.currentTarget.dataset.estado === 'arquivada' ? 'Arquivada.' : 'Voltou para "Por responder".');
+      verDuvidas();
+    } catch (e) { avisar(e.message, true); }
+  });
+  $('[data-apagar]', folha).addEventListener('click', async () => {
+    if (!confirmar('Apagar esta mensagem de vez?')) return;
+    try { await api('duvida_apagar', { id: d.id }); folha.close(); avisar('Mensagem apagada.'); verDuvidas(); } catch (e) { avisar(e.message, true); }
+  });
+}
+
+// ---------- Eventos ----------
+async function verEventos() {
+  botaoCabeca('Novo evento', () => editarEvento());
+  const cont = $('[data-conteudo]');
+  cont.innerHTML = '<div class="lista"><p class="sr">A carregar…</p></div>';
+  try {
+    const { itens } = await api('eventos');
+    if (!itens.length) {
+      cont.innerHTML = '<div class="vazio"><strong>Ainda não há eventos.</strong><span>Carrega em “Novo evento” para anunciar o primeiro.</span></div>';
+      return;
+    }
+    const agora = Date.now() - 6 * 3600e3;
+    const futuros = itens.filter((e) => paraData(e.data_fim || e.data_inicio) >= agora).reverse();
+    const passados = itens.filter((e) => paraData(e.data_fim || e.data_inicio) < agora);
+    const linha = (e) => {
+      const d = paraData(e.data_inicio);
+      return `<div class="cartao ${passados.includes(e) ? 'passado' : ''}"><div class="linha-evento">
+        <div class="data-bloco"><strong>${d.getDate()}</strong><span>${MESES[d.getMonth()]}</span></div>
+        <button class="botao-texto" data-editar="${e.id}"><strong>${esc(e.titulo)}</strong>
+          <small>${esc(dataHora(e.data_inicio))} · ${esc(e.local)}</small>
+          <span class="etiquetas">${e.so_mota == 1 ? '<span class="etiqueta etiqueta--aviso">Só de mota</span>' : '<span class="etiqueta etiqueta--verde">Aberto a todos</span>'}${e.visivel == 1 ? '' : '<span class="etiqueta">Escondido</span>'}</span></button>
+        <label class="interruptor" title="Visível no site"><input type="checkbox" data-visivel="${e.id}" ${e.visivel == 1 ? 'checked' : ''} aria-label="Visível no site: ${esc(e.titulo)}"><span></span></label>
+      </div></div>`;
+    };
+    cont.innerHTML = `
+      ${futuros.length ? `<div class="lista">${futuros.map(linha).join('')}</div>` : '<div class="vazio"><strong>Não há eventos marcados.</strong><span>O site mostra “Ainda não há saídas marcadas”.</span></div>'}
+      ${passados.length ? `<h2 class="subtitulo">Já aconteceram</h2><div class="lista">${passados.map(linha).join('')}</div>` : ''}`;
+    $$('[data-editar]', cont).forEach((b) => b.addEventListener('click', () => editarEvento(itens.find((e) => e.id == b.dataset.editar))));
+    $$('[data-visivel]', cont).forEach((c) => c.addEventListener('change', async () => {
+      try { await api('evento_visivel', { id: c.dataset.visivel, visivel: c.checked ? '1' : '0' }); avisar(c.checked ? 'Visível no site.' : 'Escondido do site.'); verEventos(); }
+      catch (e) { c.checked = !c.checked; avisar(e.message, true); }
+    }));
+  } catch (e) { erroLista(cont, e); }
+}
+
+function editarEvento(ev = null) {
+  const ini = ev ? paraData(ev.data_inicio) : null;
+  const fim = ev && ev.data_fim ? paraData(ev.data_fim) : null;
+  const iso = (d) => (d ? `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` : '');
+  const hm = (d) => (d ? `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` : '');
+  const folha = abrirFolha({
+    titulo: ev ? 'Editar evento' : 'Novo evento',
+    corpo: `<form class="formulario" id="f-evento" novalidate>
+      <input type="hidden" name="id" value="${ev ? ev.id : ''}">
+      <div class="campo"><label for="ev-titulo">Nome do evento</label>
+        <input id="ev-titulo" name="titulo" required maxlength="120" value="${esc(ev?.titulo)}" placeholder="Ex.: Passeio noturno a Fafe"></div>
+      <div class="duas">
+        <div class="campo"><label for="ev-data">Data</label><input id="ev-data" name="data" type="date" required value="${iso(ini)}"></div>
+        <div class="campo"><label for="ev-hora">Hora</label><input id="ev-hora" name="hora" type="time" required value="${hm(ini) || '21:00'}"></div>
+      </div>
+      <div class="campo"><label for="ev-local">Local</label>
+        <input id="ev-local" name="local" required maxlength="160" value="${esc(ev?.local || 'São Torcato, Guimarães')}"></div>
+      <div class="campo"><label for="ev-desc">Descrição <small>(opcional)</small></label>
+        <textarea id="ev-desc" name="descricao" rows="4" placeholder="Percurso, ponto de encontro, o que levar…">${esc(ev?.descricao)}</textarea></div>
+      <details ${fim ? 'open' : ''}><summary style="cursor:pointer;color:var(--texto-2);padding:4px 0">Evento de vários dias?</summary>
+        <div class="duas" style="margin-top:12px">
+          <div class="campo"><label for="ev-dfim">Termina no dia</label><input id="ev-dfim" name="data_fim" type="date" value="${iso(fim)}"></div>
+          <div class="campo"><label for="ev-hfim">às</label><input id="ev-hfim" name="hora_fim" type="time" value="${hm(fim)}"></div>
+        </div></details>
+      <div class="opcao"><div><span>Passeio (só de mota)</span><small>Liga se só pode participar quem vem de mota. Desligado: aberto a todos, como a concentração e os convívios.</small></div>
+        <label class="interruptor"><input type="checkbox" name="so_mota" value="1" ${ev?.so_mota == 1 ? 'checked' : ''} aria-label="Passeio: só participa quem vem de mota"><span></span></label></div>
+      ${campoFoto('imagem', 'Cartaz ou foto (opcional)', ev?.imagem)}
+      <div class="opcao"><div><span>Visível no site</span><small>Desliga para preparar o evento sem o mostrar.</small></div>
+        <label class="interruptor"><input type="checkbox" name="visivel" value="1" ${!ev || ev.visivel == 1 ? 'checked' : ''} aria-label="Visível no site"><span></span></label></div>
+      <p class="erro-form" role="alert"></p>
+    </form>`,
+    rodape: `${ev ? '<button class="botao botao--perigo" data-apagar>Apagar</button>' : '<span></span>'}
+      <button class="botao" type="submit" form="f-evento">Guardar</button>`,
+    aoAbrir: (d) => { ligarCamposFoto(d); if (!ev) setTimeout(() => $('#ev-titulo', d).focus(), 250); },
+  });
+  const form = $('#f-evento', folha);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const erro = $('.erro-form', form);
+    const falta = $$('[required]', form).find((c) => !c.value.trim());
+    if (falta) { erro.textContent = 'Preenche o nome, a data, a hora e o local.'; falta.focus(); return; }
+    try {
+      await ocupado($('[form=f-evento]', folha), async () => api('evento_guardar', await dadosComFotos(form)));
+      folha.close();
+      avisar(ev ? 'Evento atualizado.' : 'Evento publicado no site.');
+      verEventos();
+    } catch (x) { erro.textContent = x.message; }
+  });
+  const apagar = $('[data-apagar]', folha);
+  if (apagar) apagar.addEventListener('click', async () => {
+    if (!confirmar(`Apagar o evento “${ev.titulo}”?`)) return;
+    try { await api('evento_apagar', { id: ev.id }); folha.close(); avisar('Evento apagado.'); verEventos(); } catch (x) { avisar(x.message, true); }
+  });
+}
+
+// ---------- Galeria ----------
+async function verGaleria() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'image/jpeg,image/png,image/webp';
+  input.multiple = true;
+  input.addEventListener('change', () => adicionarFotos([...input.files]));
+  botaoCabeca('Adicionar fotos', () => input.click());
+  const cont = $('[data-conteudo]');
+  try {
+    const { itens } = await api('galeria');
+    if (!itens.length) {
+      cont.innerHTML = '<div class="vazio"><strong>A galeria está vazia.</strong><span>Adiciona fotos dos passeios e da concentração. Podes escolher várias de uma vez.</span></div>';
+      return;
+    }
+    cont.innerHTML = `<div class="grelha-fotos">${itens.map((f, i) => `
+      <button class="foto" data-i="${i}" aria-label="${esc(f.legenda || 'Foto sem legenda')}">
+        <img src="${esc(urlFoto(f.imagem))}" alt="" loading="lazy">${f.legenda ? `<span>${esc(f.legenda)}</span>` : ''}</button>`).join('')}</div>`;
+    $$('[data-i]', cont).forEach((b) => b.addEventListener('click', () => editarFoto(itens[b.dataset.i])));
+  } catch (e) { erroLista(cont, e); }
+}
+
+async function adicionarFotos(ficheiros) {
+  if (!ficheiros.length) return;
+  avisar(`A enviar ${ficheiros.length} foto${ficheiros.length > 1 ? 's' : ''}…`);
+  let total = 0;
+  const erros = [];
+  // Envia de 3 em 3 para não ultrapassar os limites do servidor
+  for (let i = 0; i < ficheiros.length; i += 3) {
+    const fd = new FormData();
+    for (const f of ficheiros.slice(i, i + 3)) fd.append('fotos[]', await reduzirFoto(f));
+    try { const r = await api('galeria_adicionar', fd); total += r.adicionadas; erros.push(...r.erros); }
+    catch (e) { erros.push(e.message); }
+  }
+  if (total) avisar(`${total} foto${total > 1 ? 's adicionadas' : ' adicionada'} ao site.`);
+  if (erros.length) avisar(erros[0], true);
+  verGaleria();
+}
+
+function editarFoto(f) {
+  const folha = abrirFolha({
+    titulo: 'Foto da galeria',
+    corpo: `<img class="foto-grande" src="${esc(urlFoto(f.imagem))}" alt="">
+      <form class="formulario" id="f-foto" novalidate>
+        <div class="campo"><label for="legenda">Legenda <small>(opcional)</small></label>
+          <input id="legenda" name="legenda" maxlength="160" value="${esc(f.legenda)}" placeholder="Ex.: Concentração 2026"></div>
+      </form>`,
+    rodape: `<button class="botao botao--perigo" data-apagar>Apagar foto</button><button class="botao" type="submit" form="f-foto">Guardar</button>`,
+  });
+  $('#f-foto', folha).addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { await api('galeria_legenda', { id: f.id, legenda: e.target.legenda.value }); folha.close(); avisar('Legenda guardada.'); verGaleria(); }
+    catch (x) { avisar(x.message, true); }
+  });
+  $('[data-apagar]', folha).addEventListener('click', async () => {
+    if (!confirmar('Apagar esta foto do site?')) return;
+    try { await api('galeria_apagar', { id: f.id }); folha.close(); avisar('Foto apagada.'); verGaleria(); } catch (x) { avisar(x.message, true); }
+  });
+}
+
+// ---------- Loja ----------
+async function verLoja() {
+  botaoCabeca('Novo produto', () => editarProduto());
+  const cont = $('[data-conteudo]');
+  try {
+    const { itens } = await api('produtos');
+    if (!itens.length) {
+      cont.innerHTML = '<div class="vazio"><strong>Sem produtos.</strong><span>A secção Loja fica escondida no site até adicionares um produto.</span></div>';
+      return;
+    }
+    cont.innerHTML = `<p style="color:var(--texto-2);margin:0 0 16px">A loja é só ilustrativa: o site mostra os produtos e um botão “Pedir informação” que chega às Dúvidas.</p>
+      <div class="lista">${itens.map((p, i) => `
+      <div class="cartao"><div class="produto-linha">
+        ${p.imagem ? `<img src="${esc(urlFoto(p.imagem))}" alt="" loading="lazy">` : '<div class="sem-foto"></div>'}
+        <button class="botao-texto" data-editar="${p.id}"><strong>${esc(p.nome)}</strong>
+          <small>${p.preco !== null ? Number(p.preco).toFixed(2).replace('.', ',') + ' €' : 'Sem preço'}${p.visivel == 1 ? '' : ' · Escondido'}</small></button>
+        <div class="produto-linha__acoes">
+          <div class="setas">
+            <button class="botao-icone" data-mover="cima" data-id="${p.id}" aria-label="Subir ${esc(p.nome)}" ${i === 0 ? 'disabled' : ''}>${icone('cima')}</button>
+            <button class="botao-icone" data-mover="baixo" data-id="${p.id}" aria-label="Descer ${esc(p.nome)}" ${i === itens.length - 1 ? 'disabled' : ''}>${icone('baixo')}</button>
+          </div>
+          <label class="interruptor"><input type="checkbox" data-visivel="${p.id}" ${p.visivel == 1 ? 'checked' : ''} aria-label="Visível no site: ${esc(p.nome)}"><span></span></label>
+        </div>
+      </div></div>`).join('')}</div>`;
+    $$('[data-editar]', cont).forEach((b) => b.addEventListener('click', () => editarProduto(itens.find((p) => p.id == b.dataset.editar))));
+    $$('[data-mover]', cont).forEach((b) => b.addEventListener('click', async () => {
+      try { await api('produto_mover', { id: b.dataset.id, direcao: b.dataset.mover }); verLoja(); } catch (e) { avisar(e.message, true); }
+    }));
+    $$('[data-visivel]', cont).forEach((c) => c.addEventListener('change', async () => {
+      try { await api('produto_visivel', { id: c.dataset.visivel, visivel: c.checked ? '1' : '0' }); avisar(c.checked ? 'Visível no site.' : 'Escondido do site.'); verLoja(); }
+      catch (e) { c.checked = !c.checked; avisar(e.message, true); }
+    }));
+  } catch (e) { erroLista(cont, e); }
+}
+
+function editarProduto(p = null) {
+  const folha = abrirFolha({
+    titulo: p ? 'Editar produto' : 'Novo produto',
+    corpo: `<form class="formulario" id="f-produto" novalidate>
+      <input type="hidden" name="id" value="${p ? p.id : ''}">
+      <div class="campo"><label for="pr-nome">Nome</label><input id="pr-nome" name="nome" required maxlength="100" value="${esc(p?.nome)}" placeholder="Ex.: Camisola Oficial"></div>
+      <div class="campo"><label for="pr-desc">Descrição</label><textarea id="pr-desc" name="descricao" rows="3" placeholder="Cores, tamanhos, material…">${esc(p?.descricao)}</textarea></div>
+      <div class="campo"><label for="pr-preco">Preço <small>(opcional, só informativo)</small></label>
+        <input id="pr-preco" name="preco" inputmode="decimal" value="${p && p.preco !== null ? String(p.preco).replace('.', ',') : ''}" placeholder="Ex.: 15,00"></div>
+      ${campoFoto('imagem', 'Foto principal', p?.imagem)}
+      ${campoFoto('imagem_verso', 'Foto das costas (opcional)', p?.imagem_verso, 'No site, aparece quando se passa o rato ou toca no produto.')}
+      <div class="opcao"><div><span>Visível no site</span></div>
+        <label class="interruptor"><input type="checkbox" name="visivel" value="1" ${!p || p.visivel == 1 ? 'checked' : ''} aria-label="Visível no site"><span></span></label></div>
+      <p class="erro-form" role="alert"></p>
+    </form>`,
+    rodape: `${p ? '<button class="botao botao--perigo" data-apagar>Apagar</button>' : '<span></span>'}<button class="botao" type="submit" form="f-produto">Guardar</button>`,
+    aoAbrir: (d) => ligarCamposFoto(d),
+  });
+  const form = $('#f-produto', folha);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const erro = $('.erro-form', form);
+    if (!form.nome.value.trim()) { erro.textContent = 'Escreve o nome do produto.'; form.nome.focus(); return; }
+    try {
+      await ocupado($('[form=f-produto]', folha), async () => api('produto_guardar', await dadosComFotos(form)));
+      folha.close();
+      avisar(p ? 'Produto atualizado.' : 'Produto adicionado.');
+      verLoja();
+    } catch (x) { erro.textContent = x.message; }
+  });
+  const apagar = $('[data-apagar]', folha);
+  if (apagar) apagar.addEventListener('click', async () => {
+    if (!confirmar(`Apagar “${p.nome}”?`)) return;
+    try { await api('produto_apagar', { id: p.id }); folha.close(); avisar('Produto apagado.'); verLoja(); } catch (x) { avisar(x.message, true); }
+  });
+}
+
+// ---------- Definições ----------
+function verDefinicoes() {
+  const cont = $('[data-conteudo]');
+  cont.innerHTML = `
+    <div class="lista">
+      <div class="cartao"><strong>Email automático</strong>
+        <span class="cartao__texto" style="-webkit-line-clamp:unset">${S.email
+          ? 'Configurado. As respostas são enviadas diretamente para quem perguntou.'
+          : 'Não configurado. Ao responder, a app abre o teu programa de email com a resposta escrita. Para envio automático, preenche a secção "smtp" no ficheiro config.php do servidor.'}</span></div>
+      <div class="cartao"><strong>Instalar a app</strong>
+        ${instalada() ? '<span class="cartao__texto" style="-webkit-line-clamp:unset">Já estás a usar a app instalada.</span>'
+          : `<div data-bloco-instalar>${blocoInstalar() || '<span class="cartao__texto" style="-webkit-line-clamp:unset">No Chrome ou Edge, carrega no ícone de instalar na barra de endereço. No iPhone, usa o Safari: Partilhar → Adicionar ao ecrã principal.</span>'}</div>`}</div>
+      <form class="cartao formulario" id="f-pw" novalidate>
+        <strong>Mudar palavra-passe</strong>
+        <div class="campo"><label for="pw-atual">Palavra-passe atual</label><input id="pw-atual" name="atual" type="password" autocomplete="current-password" required></div>
+        <div class="campo"><label for="pw-nova">Nova palavra-passe</label><input id="pw-nova" name="nova" type="password" autocomplete="new-password" minlength="8" required><small>Mínimo 8 caracteres.</small></div>
+        <p class="erro-form" role="alert"></p>
+        <button class="botao" type="submit" style="justify-self:start">Mudar palavra-passe</button>
+      </form>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">
+        <a class="botao botao--sec" href="../" target="_blank" rel="noopener">${icone('site')}Ver o site</a>
+        <button class="botao botao--perigo" data-sair>${icone('sair')}Terminar sessão</button>
+      </div>
+    </div>`;
+  const form = $('#f-pw', cont);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const erro = $('.erro-form', form);
+    if (form.nova.value.length < 8) { erro.textContent = 'A nova palavra-passe tem de ter pelo menos 8 caracteres.'; return; }
+    try { await ocupado($('button[type=submit]', form), () => api('alterar_password', { atual: form.atual.value, nova: form.nova.value })); form.reset(); erro.textContent = ''; avisar('Palavra-passe alterada.'); }
+    catch (x) { erro.textContent = x.message; }
+  });
+  $('[data-sair]', cont).addEventListener('click', async () => {
+    try { await api('sair'); } catch { /* ignora */ }
+    S.csrf = null;
+    mostrarEntrada();
+  });
+}
+
+// ---------- Arranque ----------
+async function iniciar() {
+  try {
+    const r = await api('estado');
+    S.email = r.email;
+    if (!r.autenticado) { mostrarEntrada(false, r.configurado); return; }
+    S.csrf = r.csrf;
+    desenharEstrutura();
+    const aba = location.hash.slice(1);
+    irPara(ABAS.some(([id]) => id === aba) ? aba : 'duvidas');
+  } catch (e) {
+    raiz.className = 'entrada';
+    raiz.innerHTML = `<div class="entrada__cartao"><h1>Sem ligação</h1><p>${esc(e.message)}</p><button class="botao" onclick="location.reload()">Tentar outra vez</button></div>`;
+  }
+}
+
+// Trocar de secção quando o endereço muda (#eventos, #loja…)
+window.addEventListener('hashchange', () => {
+  const aba = location.hash.slice(1);
+  if (S.csrf && aba !== S.aba && ABAS.some(([id]) => id === aba)) irPara(aba);
+});
+
+// Atualiza o contador quando a app volta a ficar visível
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.csrf) atualizarContador(); });
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+iniciar();
