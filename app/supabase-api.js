@@ -51,7 +51,24 @@ async function sim(promessa) {
 }
 
 // ---------- Fotos (Supabase Storage) ----------
+// 1.º Cloudinary (fotos otimizadas e redimensionadas sozinhas); se falhar, Supabase Storage
+async function carregarCloudinary(ficheiro, pasta) {
+  const C = window.BN_CONFIG || {};
+  if (!C.cloudinaryNome || !C.cloudinaryPreset) return null;
+  const fd = new FormData();
+  fd.append('file', ficheiro);
+  fd.append('upload_preset', C.cloudinaryPreset);
+  fd.append('folder', 'brigada-noturna/' + pasta);
+  try {
+    const r = await fetch(`https://api.cloudinary.com/v1_1/${C.cloudinaryNome}/image/upload`, { method: 'POST', body: fd });
+    const j = await r.json();
+    if (!r.ok || !j.secure_url) { console.warn('Cloudinary:', j.error && j.error.message); return null; }
+    return j.secure_url;
+  } catch (e) { console.warn('Cloudinary:', e.message); return null; }
+}
 async function carregarFoto(ficheiro, pasta) {
+  const nuvem = await carregarCloudinary(ficheiro, pasta);
+  if (nuvem) return nuvem;
   const ext = ficheiro.type === 'image/png' ? 'png' : ficheiro.type === 'image/webp' ? 'webp' : 'jpg';
   const caminho = `${pasta}/${new Date().toISOString().slice(0, 7)}-${crypto.getRandomValues(new Uint32Array(2)).join('')}.${ext}`;
   await sim(sb.storage.from(BUCKET).upload(caminho, ficheiro, { contentType: ficheiro.type || 'image/jpeg', cacheControl: '31536000' }));

@@ -16,7 +16,7 @@ Netlify ou GitHub Pages. Não há PHP nem MySQL.
 - **Regras de acesso (RLS)**: o público só **vê** o que está visível e **envia** dúvidas; nunca lê os emails de quem escreveu. Só o presidente cria, altera e apaga.
 - **Anti-spam** nas dúvidas: no máximo 3 mensagens em 15 minutos pelo mesmo endereço de internet ou email, e 30 no total.
 - **Galeria**: cada foto pertence a um evento (escolhe-se o evento ao carregar). No site há filtros por evento; se o evento for apagado, as fotos dele também saem.
-- **Fotos** carregadas na app: Supabase Storage, pasta `imagens` (leitura pública, escrita só do presidente).
+- **Fotos** carregadas na app: vão para a **Cloudinary** (conta `bt23gvr4`, *upload preset* `brigada_noturna`, pasta `brigada-noturna/`), que as serve no formato e tamanho certos para cada ecrã. Se a Cloudinary falhar, ficam no Supabase Storage, pasta `imagens` (leitura pública, escrita só do presidente).
 - **Login**: Supabase Auth (email + palavra-passe, com "Esqueci-me da palavra-passe").
 - Tudo isto está escrito em `supabase/migrations/` (para recriar o projeto, basta aplicar esses ficheiros por ordem).
 

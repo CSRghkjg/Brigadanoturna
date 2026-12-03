@@ -57,16 +57,27 @@
   }
   function linkMapa(local) { return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(local); }
 
+  // Fotos na Cloudinary: formato (WebP/AVIF) e tamanho escolhidos para cada ecrã
+  var RE_NUVEM = /res\.cloudinary\.com\/[^/]+\/image\/upload\//;
+  function nuvem(url, w) { return url.replace('/image/upload/', '/image/upload/f_auto,q_auto,c_limit,w_' + w + '/'); }
+  function imgNuvem(url, alt, tam, extra) {
+    return '<img src="' + esc(nuvem(url, 900)) + '" srcset="' + [480, 900, 1400, 2000].map(function (w) { return esc(nuvem(url, w)) + ' ' + w + 'w'; }).join(', ') +
+      '" sizes="' + tam + '" alt="' + esc(alt) + '"' + (extra || '') + ' loading="lazy" decoding="async">';
+  }
+  window.BNnuvem = function (url) { return RE_NUVEM.test(url) ? nuvem(url, 2000) : url; };
+
   // Fotos da loja que vieram com o site têm versões WebP em 3 tamanhos; as carregadas na app não.
   function imgProduto(caminho, alt, classe) {
     var comum = ' class="' + classe + '" alt="' + esc(alt) + '" width="1200" height="1500" loading="lazy" decoding="async"';
     var m = /^(assets\/img\/loja\/[\w-]+)\.jpg$/.exec(caminho || '');
+    if (RE_NUVEM.test(caminho || '')) return imgNuvem(caminho, alt, '(max-width: 600px) 92vw, (max-width: 1040px) 46vw, 380px', ' class="' + classe + '" width="1200" height="1500"');
     if (!m) return '<img src="' + esc(caminho) + '"' + comum + '>';
     var b = m[1], tam = '(max-width: 600px) 92vw, (max-width: 1040px) 46vw, 380px';
     return '<picture><source type="image/webp" srcset="' + b + '-600.webp 600w, ' + b + '-900.webp 900w, ' + b + '-1200.webp 1200w" sizes="' + tam + '">' +
       '<img src="' + b + '-600.jpg" srcset="' + b + '-600.jpg 600w, ' + esc(caminho) + ' 1200w" sizes="' + tam + '"' + comum + '></picture>';
   }
   function imgGaleria(caminho, alt) {
+    if (RE_NUVEM.test(caminho || '')) return imgNuvem(caminho, alt, '(max-width: 700px) 100vw, 50vw');
     var img = '<img src="' + esc(caminho) + '" alt="' + esc(alt) + '" loading="lazy" decoding="async">';
     return /^assets\/img\/hero-\d+\.jpg$/.test(caminho)
       ? '<picture><source type="image/webp" srcset="' + caminho.replace(/\.jpg$/, '.webp') + '">' + img + '</picture>'
@@ -128,7 +139,7 @@
           '<a class="ligacao" href="' + linkMapa(ev.local) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>' + esc(ev.local) + '</a>' +
           '<a class="ligacao" href="#eventos" data-calendario="' + ev.id + '"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Guardar no calendário</a>' +
           '</div></div>' +
-          (ev.imagem ? '<img class="evento__img" src="' + esc(ev.imagem) + '" alt="" loading="lazy">' : '') +
+          (ev.imagem ? (RE_NUVEM.test(ev.imagem) ? imgNuvem(ev.imagem, '', '(max-width: 700px) 100vw, 600px', ' class="evento__img"') : '<img class="evento__img" src="' + esc(ev.imagem) + '" alt="" loading="lazy">') : '') +
           '</li>';
       }).join('');
       agenda.hidden = false;
@@ -158,7 +169,7 @@
     lista.innerHTML = fotos.map(function (f, i) {
       var nome = f.eventos.titulo;
       var texto = f.legenda ? f.legenda + ' · ' + nome : nome;
-      return '<li class="revela" style="--i:' + (i % 4) + '" data-evento="' + f.eventos.id + '"><button type="button" class="galeria__foto" data-foto="' + esc(f.imagem) + '" data-legenda="' + esc(texto) + '">' +
+      return '<li class="revela" style="--i:' + (i % 4) + '" data-evento="' + f.eventos.id + '"><button type="button" class="galeria__foto" data-foto="' + esc(window.BNnuvem(f.imagem)) + '" data-legenda="' + esc(texto) + '">' +
         imgGaleria(f.imagem, texto) +
         '<span class="galeria__legenda">' + (f.legenda ? esc(f.legenda) + ' <small>' + esc(nome) + '</small>' : esc(nome)) + '</span></button></li>';
     }).join('');

@@ -16,7 +16,9 @@ const paraData = (s) => { const p = partesLisboa(instante(s)); return new Date(p
 const dataCurta = (s) => paraData(s).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', year: 'numeric' });
 const dataHora = (s) => paraData(s).toLocaleString('pt-PT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 // fotos do site ficam em assets/ (um nível acima da app); as novas vêm do Supabase Storage (URL completo)
-const urlFoto = (c) => (!c ? '' : /^(https?:|blob:|data:)/.test(c) ? c : '../' + c);
+const urlFoto = (c, w = 700) => (!c ? '' : /res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(c)
+  ? c.replace('/image/upload/', `/image/upload/f_auto,q_auto,c_limit,w_${w}/`)
+  : /^(https?:|blob:|data:)/.test(c) ? c : '../' + c);
 
 function haQuanto(s) {
   const seg = (Date.now() - instante(s).getTime()) / 1000;
