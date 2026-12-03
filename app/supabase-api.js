@@ -147,6 +147,13 @@ async function api(acao, dados = {}) {
 
     // --- dúvidas ---
     case 'resumo': {
+      // RGPD: as mensagens do formulário só se guardam 12 meses (ver /privacidade/).
+      // As que estão publicadas nas FAQ ficam, mas sem nome nem email.
+      try {
+        const limite = new Date(Date.now() - 365 * 24 * 3600 * 1000).toISOString();
+        await sb.from('duvidas').delete().lt('criada_em', limite).eq('publicar_faq', false);
+        await sb.from('duvidas').update({ nome: 'Anónimo', email: 'anonimo@brigadanoturna.pt' }).lt('criada_em', limite).eq('publicar_faq', true).neq('email', 'anonimo@brigadanoturna.pt');
+      } catch (e) { /* tenta outra vez da próxima vez que a app abrir */ }
       const r = await sim(sb.from('duvidas').select('id', { count: 'exact', head: true }).eq('estado', 'nova'));
       return { novas: r.count || 0 };
     }

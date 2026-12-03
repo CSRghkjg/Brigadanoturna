@@ -148,18 +148,31 @@ window.BNiniciarSite = function () {
         $$('main section[id]').forEach(function (s) { obsSecao.observe(s); });
     }
 
-    // ---------- Mapa: só carrega o Google Maps quando a pessoa pede ----------
+    // ---------- Mapa: o Google Maps só carrega com consentimento (RGPD) ----------
+    // Se a pessoa já aceitou os cookies do mapa, aparece logo; senão mostra uma imagem com botão.
     var mapa = $('[data-mapa]');
     if (mapa) {
-        $('[data-mapa-abrir]', mapa).addEventListener('click', function () {
+        var mostrarMapa = function () {
+            if ($('iframe', mapa)) return;
             var iframe = document.createElement('iframe');
             iframe.src = mapa.getAttribute('data-mapa');
             iframe.title = 'Mapa do Parque de São Torcato';
+            iframe.loading = 'lazy';
             iframe.setAttribute('referrerpolicy', 'no-referrer-when-downgrade');
             iframe.setAttribute('allowfullscreen', '');
             mapa.appendChild(iframe);
             mapa.classList.add('carregado');
+        };
+        var esconderMapa = function () {
+            var f = $('iframe', mapa);
+            if (f) f.remove();
+            mapa.classList.remove('carregado');
+        };
+        $('[data-mapa-abrir]', mapa).addEventListener('click', function () {
+            if (window.BNconsentimento) window.BNconsentimento.aceitarMapa(); else mostrarMapa();
         });
+        document.addEventListener('bn-consentimento', function (e) { if (e.detail.mapa) mostrarMapa(); else esconderMapa(); });
+        if (window.BNconsentimento && window.BNconsentimento.mapa()) mostrarMapa();
     }
 
     // ---------- Visor de fotografias ----------

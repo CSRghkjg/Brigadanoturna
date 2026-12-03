@@ -27,7 +27,7 @@ html.lenis, html.lenis body { height: auto; }
 .lenis.lenis-smooth [data-lenis-prevent] { overscroll-behavior: contain; }
 .lenis.lenis-stopped { overflow: hidden; }
 .lenis.lenis-smooth iframe { pointer-events: none; }
-html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; overflow-x: clip; }
 body {
     margin: 0;
     background: var(--asfalto);
@@ -444,7 +444,11 @@ html.com-visor { overflow: hidden; }
 .rodape__links { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px 26px; }
 .rodape__links a { display: inline-flex; align-items: center; gap: 8px; color: var(--texto-2); text-decoration: none; padding: 8px 0; transition: color .2s; overflow-wrap: anywhere; }
 .rodape__links a:hover { color: var(--texto); }
-.rodape__copy { grid-column: 1 / -1; color: var(--texto-3); font-size: .88rem; padding-top: 24px; border-top: 1px solid var(--linha); }
+.rodape__copy { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 24px; color: var(--texto-3); font-size: .88rem; padding-top: 24px; border-top: 1px solid var(--linha); }
+.rodape__copy p { margin: 0; }
+.rodape__legal { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.rodape__legal a, .rodape__legal button { display: inline-block; line-height: 1.5; color: var(--texto-3); text-decoration: none; font: inherit; background: none; border: 0; padding: 4px 0; cursor: pointer; transition: color .2s; }
+.rodape__legal a:hover, .rodape__legal button:hover { color: var(--texto); }
 
 /* Visor de fotos */
 .visor { max-width: min(1200px, 94vw); max-height: 92vh; padding: 0; border: 0; background: transparent; color: var(--texto); overflow: visible; }
@@ -603,3 +607,7 @@ html.com-visor { overflow: hidden; }
     .marco__carimbo { animation: none; }
     .marco, .marco--album .marco__pilha::before, .marco--album .marco__pilha::after { transition: none; }
 }
+
+/* RGPD: aviso do formulário e nota do mapa */
+.formulario__aviso { margin: -6px 0 0; font-size: .82rem; line-height: 1.5; color: var(--texto-3); }
+.formulario__aviso a, .mapa__nota a { color: var(--texto-2); text-underline-offset: 3px; }

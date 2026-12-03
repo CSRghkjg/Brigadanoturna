@@ -74,3 +74,10 @@ Qualquer servidor de ficheiros serve, por exemplo: `python3 -m http.server 8000`
 - `assets/js/dados.js`: acrescenta os dados estruturados dos próximos eventos e das perguntas frequentes.
 - `robots.txt`, `sitemap.xml`, `llms.txt` e `404.html` na raiz. A app (`/app/`) não aparece no Google.
 - **Se o site passar para um domínio próprio**, trocar `https://www.brigadanoturna.pt/` pelo novo endereço em `index.html`, `robots.txt`, `sitemap.xml` e `llms.txt`.
+
+## RGPD e cookies
+
+- Páginas legais: `/privacidade/`, `/cookies/` e `/termos/` (data de atualização no topo de cada uma).
+- Aviso de cookies: `assets/js/consentimento.js`. A única coisa opcional é o mapa do Google; a escolha fica 12 meses em `localStorage` (`bn-consentimento`). O rodapé tem "Definições de cookies" para mudar de ideias.
+- As fontes estão alojadas no site (`assets/fonts/`, `assets/css/fontes.css`), sem pedidos à Google.
+- A app do presidente apaga sozinha as mensagens do formulário com mais de 12 meses (as publicadas nas FAQ ficam anónimas).

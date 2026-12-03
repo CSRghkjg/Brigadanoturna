@@ -380,7 +380,7 @@ function abrirDuvida(d) {
           <textarea id="resposta" name="resposta" rows="6" placeholder="Escreve a resposta…">${esc(d.resposta || '')}</textarea>
           ${respondida ? `<small>Respondida ${esc(haQuanto(d.respondida_em))}. Se alterares e enviares, a pessoa recebe a nova resposta.</small>` : ''}
         </div>
-        <div class="opcao"><div><span>Mostrar no site</span><small>Aparece nas perguntas frequentes (sem o nome nem o email).</small></div>
+        <div class="opcao"><div><span>Mostrar no site</span><small>Aparece nas perguntas frequentes (sem o nome nem o email). Só publiques se a pergunta não tiver dados pessoais, como moradas ou telefones.</small></div>
           <label class="interruptor"><input type="checkbox" name="publicar_faq" value="1" ${d.publicar_faq == 1 ? 'checked' : ''} aria-label="Mostrar no site como pergunta frequente"><span></span></label></div>
         ${S.email ? '' : '<p class="etiqueta etiqueta--aviso">O envio automático de emails não está configurado: ao enviar, abre-se o teu programa de email com a resposta já escrita.</p>'}
         <p class="erro-form" role="alert"></p>

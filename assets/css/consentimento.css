@@ -1,0 +1,20 @@
+/* Aviso de cookies */
+.cookies { position: fixed; z-index: 90; left: 16px; right: 16px; bottom: 16px; max-width: 560px; margin-left: auto; padding: 20px; border-radius: 18px;
+    background: rgba(19,19,21,.97); border: 1px solid rgba(243,240,234,.16); box-shadow: 0 24px 60px rgba(0,0,0,.6); color: #f3f0ea;
+    font: 400 .95rem/1.55 'Archivo', system-ui, sans-serif; opacity: 0; transform: translateY(16px); transition: opacity .3s, transform .35s cubic-bezier(.2,.8,.2,1); }
+.cookies.aberto { opacity: 1; transform: none; }
+.cookies[hidden] { display: none; }
+.cookies h2 { margin: 0 0 6px; font: 800 1.35rem/1.05 'Big Shoulders Display', 'Archivo', sans-serif; text-transform: uppercase; letter-spacing: .01em; }
+.cookies p { margin: 0; color: #b3ada3; }
+.cookies p strong { color: #f3f0ea; font-weight: 600; }
+.cookies a { color: #f3f0ea; text-decoration-color: #d01a42; text-underline-offset: 3px; }
+.cookies__estado:empty { display: none; }
+.cookies__estado { margin-top: 8px !important; font-size: .85rem; color: #17a058 !important; }
+.cookies__botoes { display: flex; gap: 10px; margin-top: 16px; }
+.cookies__botao { flex: 1; min-height: 46px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(243,240,234,.3); background: transparent; color: #f3f0ea; font: 600 .95rem 'Archivo', system-ui, sans-serif; cursor: pointer; transition: background .2s, border-color .2s; }
+.cookies__botao:hover { border-color: #f3f0ea; }
+.cookies__botao--sim { background: #f3f0ea; border-color: #f3f0ea; color: #0c0c0d; }
+.cookies__botao--sim:hover { background: #fff; }
+.cookies__botao:focus-visible { outline: 2px solid #d01a42; outline-offset: 2px; }
+@media (max-width: 899px) { .cookies { bottom: 92px; } }
+@media (prefers-reduced-motion: reduce) { .cookies { transition: none; } }
