@@ -3,5 +3,15 @@
     Require all denied
 </FilesMatch>
 Options -Indexes
+
+# Abrir sempre em HTTPS (necessário para instalar a app no telemóvel).
+# Não se aplica no computador local (XAMPP).
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:[0-9]+)?$ [NC]
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+</IfModule>
 AddDefaultCharset UTF-8
 AddType application/manifest+json .webmanifest

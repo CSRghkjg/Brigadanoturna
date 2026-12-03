@@ -34,6 +34,18 @@ Serve qualquer alojamento com **PHP 8.1+ e MySQL/MariaDB** (o mais barato chega)
 4. Ativa o **HTTPS** (quase todos os alojamentos têm Let's Encrypt grátis). A app precisa de HTTPS para ser instalada no telemóvel.
 5. **Logo a seguir**, abre `https://o-teu-site/app/` e cria a palavra-passe do presidente. Enquanto não for criada, quem abrir a app primeiro pode criá-la.
 
+## 2.1 Passo a passo no dominios.pt (cPanel)
+
+1. **cPanel → Bases de dados MySQL**: cria uma base de dados e um utilizador, e dá ao utilizador **todos os privilégios** nessa base de dados. Aponta os nomes completos (têm um prefixo, ex.: `conta_brigada`).
+2. **cPanel → phpMyAdmin**: escolhe essa base de dados à esquerda → **Importar** → `database/schema-alojamento.sql`.
+3. **Ficheiros**: no GitHub, *Code → Download ZIP*. No cPanel, **Gestor de Ficheiros → public_html → Carregar** o ZIP → **Extrair** → move o conteúdo da pasta extraída para `public_html`.
+4. Em `public_html`, copia `config.example.php` para **`config.php`** e preenche `db.nome`, `db.utilizador` e `db.password` (o host fica `localhost`).
+5. **cPanel → Selecionar versão do PHP**: escolhe **8.1 ou mais recente** (extensões `pdo_mysql`, `gd`, `fileinfo`, `mbstring` ligadas).
+6. **cPanel → Estado SSL/TLS → Executar AutoSSL** (HTTPS grátis). O site passa a abrir sempre em `https://`.
+7. Abre logo `https://o-teu-dominio/app/` e **cria a palavra-passe do presidente**.
+
+Para atualizar mais tarde: repete o passo 3 (o `config.php` e as fotos carregadas não são apagados).
+
 ## 3. Instalar a app no telemóvel do presidente
 
 - **Android (Chrome):** abrir `https://o-teu-site/app/` → menu ⋮ → **Instalar app** / **Adicionar ao ecrã principal**.
