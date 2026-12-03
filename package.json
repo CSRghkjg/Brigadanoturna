@@ -1,0 +1,9 @@
+{
+  "name": "brigadanoturna",
+  "private": true,
+  "description": "Site e app do presidente da Brigada Noturna. O site é estático; a pasta api/ tem as funções do Vercel.",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "nodemailer": "7.0.13"
+  }
+}

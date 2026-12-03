@@ -405,7 +405,7 @@ function abrirDuvida(d) {
       }));
       folha.close();
       if (r.enviado) avisar('Resposta enviada para ' + d.email);
-      else { avisar('Resposta guardada. Envia-a no teu email.'); window.location.href = r.mailto; }
+      else { avisar((r.aviso ? r.aviso + ' ' : '') + 'Resposta guardada: abre-se o teu email para a enviares.'); window.location.href = r.mailto; }
       verDuvidas();
     } catch (e) { erro.textContent = e.message; }
   });
@@ -802,8 +802,8 @@ function verDefinicoes() {
     <div class="lista">
       <div class="cartao"><strong>Respostas por email</strong>
         <span class="cartao__texto" style="-webkit-line-clamp:unset">${S.email
-          ? 'Configurado. As respostas são enviadas diretamente para quem perguntou.'
-          : 'Ao responder a uma dúvida, a app abre o teu programa de email com a resposta já escrita: só tens de carregar em Enviar.'}</span></div>
+          ? 'Ligado. As respostas saem logo da app, a partir do email do grupo, e ficam nos Enviados do Gmail.'
+          : 'Ainda não está ligado: ao responder, a app abre o teu programa de email com a resposta já escrita. Para enviar logo da app, falta pôr a palavra-passe de aplicação do Gmail no Vercel.'}</span></div>
       <div class="cartao"><strong>Instalar a app</strong>
         ${instalada() ? '<span class="cartao__texto" style="-webkit-line-clamp:unset">Já estás a usar a app instalada.</span>'
           : `<div data-bloco-instalar>${blocoInstalar() || '<span class="cartao__texto" style="-webkit-line-clamp:unset">No Chrome ou Edge, carrega no ícone de instalar na barra de endereço. No iPhone, usa o Safari: Partilhar → Adicionar ao ecrã principal.</span>'}</div>`}</div>

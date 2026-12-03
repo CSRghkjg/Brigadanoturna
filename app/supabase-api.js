@@ -99,6 +99,14 @@ async function sessaoAtual() {
   const { data } = await sb.auth.getSession();
   return data.session;
 }
+// Envio automático de respostas por email (função do Vercel em /api/responder, pelo Gmail do grupo)
+const URL_ENVIO = new URL('../api/responder', location.href).href;
+async function envioConfigurado() {
+  try {
+    const r = await fetch(URL_ENVIO, { cache: 'no-store' });
+    return r.ok && (await r.json()).configurado === true;
+  } catch { return false; }
+}
 async function ePresidente() {
   return !!(await sim(sb.rpc('e_admin')));
 }
@@ -116,7 +124,8 @@ async function api(acao, dados = {}) {
       const configurado = !!(await sim(sb.rpc('ha_presidente')));
       let autenticado = false;
       if (sessao) autenticado = await ePresidente();
-      return { configurado, autenticado, csrf: autenticado ? 'supabase' : null, email: false, utilizador: sessao?.user?.email || null };
+      const email = autenticado ? await envioConfigurado() : false;
+      return { configurado, autenticado, csrf: autenticado ? 'supabase' : null, email, utilizador: sessao?.user?.email || null };
     }
     case 'configurar': { // primeira vez: define a palavra-passe única
       await sim(sb.rpc('definir_palavra_passe', { palavra_passe: g('password') }));
@@ -168,7 +177,21 @@ async function api(acao, dados = {}) {
       await sim(sb.from('duvidas').update({ resposta, estado: 'respondida', respondida_em: new Date().toISOString(), publicar_faq: g('publicar_faq') === '1' }).eq('id', id));
       const assunto = 'Re: a tua mensagem à Brigada Noturna';
       const corpo = `Olá ${d.nome},\n\n${resposta}\n\n—\nBrigada Noturna\n\n> ${d.mensagem.replace(/\n/g, '\n> ')}`;
-      return { enviado: false, mailto: `mailto:${encodeURIComponent(d.email)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}` };
+      const mailto = `mailto:${encodeURIComponent(d.email)}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
+      // Tenta enviar logo a partir da app; se não der, abre o email com a resposta escrita (como antes)
+      let aviso = null;
+      try {
+        const sessao = await sessaoAtual();
+        const r = await fetch(URL_ENVIO, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (sessao?.access_token || '') },
+          body: JSON.stringify({ id }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && j.enviado) return { enviado: true };
+        aviso = j.erro || null;
+      } catch { aviso = 'Sem ligação ao servidor de email.'; }
+      return { enviado: false, mailto, aviso };
     }
     case 'duvida_estado':
       if (!['nova', 'respondida', 'arquivada'].includes(g('estado'))) throw new Error('Estado inválido.');

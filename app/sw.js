@@ -1,7 +1,7 @@
 // Service worker: permite instalar a app e abri-la rapidamente.
 // Os dados nunca ficam guardados aqui: vêm sempre do Supabase (outro domínio, que o SW não interceta).
-const VERSAO = 'bn-app-v14';
-const FICHEIROS = ['./', 'index.html', 'app.css?v=9', 'app.js?v=13', 'supabase-api.js?v=8', '../assets/js/config.js?v=4', '../assets/vendor/supabase.js?v=2.45.4', '../assets/css/fontes.css?v=1', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+const VERSAO = 'bn-app-v15';
+const FICHEIROS = ['./', 'index.html', 'app.css?v=9', 'app.js?v=14', 'supabase-api.js?v=9', '../assets/js/config.js?v=4', '../assets/vendor/supabase.js?v=2.45.4', '../assets/css/fontes.css?v=1', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (ev) => {
   ev.waitUntil(caches.open(VERSAO).then((c) => c.addAll(FICHEIROS)).then(() => self.skipWaiting()));
@@ -17,7 +17,7 @@ self.addEventListener('activate', (ev) => {
 
 self.addEventListener('fetch', (ev) => {
   const url = new URL(ev.request.url);
-  if (ev.request.method !== 'GET' || url.pathname.endsWith('/api.php') || url.origin !== location.origin) return;
+  if (ev.request.method !== 'GET' || url.pathname.endsWith('/api.php') || url.pathname.startsWith('/api/') || url.origin !== location.origin) return;
   // Rede primeiro; se não houver ligação, usa a cópia guardada
   ev.respondWith(
     fetch(ev.request)
