@@ -284,8 +284,11 @@ html.com-visor { overflow: hidden; }
 .album-visor__topo strong { display: block; font: 800 1.35rem/1.1 var(--fonte-titulo); text-transform: uppercase; }
 .album-visor__topo span { font-size: .85rem; color: var(--texto-3); font-variant-numeric: tabular-nums; }
 .album-visor__fechar { flex: none; width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--linha-forte); background: var(--asfalto-2); color: var(--texto); font-size: 1.7rem; line-height: 1; cursor: pointer; }
-.album-visor__palco { position: relative; min-height: 0; display: grid; place-items: center; padding: 0 var(--margem); }
-.album-visor__palco img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 10px; }
+.album-visor__palco { position: relative; min-height: 0; overflow: hidden; }
+.album-visor__palco img { position: absolute; inset: 0 var(--margem); margin: auto; width: auto; height: auto; max-width: calc(100% - 2 * var(--margem)); max-height: 100%; object-fit: contain; border-radius: 10px; }
+@media (min-width: 601px) {
+    .album-visor__palco img { inset: 0 calc(var(--margem) + 64px); max-width: calc(100% - 2 * (var(--margem) + 64px)); }
+}
 .album-visor__palco img.entrar { animation: fotoEntra .4s var(--curva); }
 .album-visor__seta { position: absolute; top: 50%; transform: translateY(-50%); width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--linha-forte); background: rgba(19,19,21,.8); color: var(--texto); font-size: 2rem; line-height: 1; cursor: pointer; z-index: 1; transition: background .2s; }
 .album-visor__seta:hover { background: var(--vermelho); border-color: var(--vermelho); }
