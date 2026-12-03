@@ -187,21 +187,34 @@
       var album = ALBUNS[ev.id];
       var foto = ev.imagem || (album && album.fotos[0].imagem);
       var ano = lx(ev.data_inicio).getFullYear();
-      return '<li class="marco" style="--i:' + i + '">' +
-        '<div class="marco__foto">' +
+      var nf = album ? album.fotos.length : 0;
+      var fundoPilha = album && album.fotos[1] ? ';--capa:url(\'' + esc(urlImagem(album.fotos[1].imagem, 400)) + '\')' : '';
+      return '<li class="marco' + (album ? ' marco--album' : '') + '" style="--i:' + i + fundoPilha + '">' +
+        (album ? '<button type="button" class="marco__abrir" data-album-de="' + ev.id + '" aria-label="Ver as ' + nf + ' fotos de ' + esc(ev.titulo) + '"></button>' : '') +
+        '<div class="marco__pilha"><div class="marco__foto">' +
           (foto ? '<img src="' + esc(urlImagem(foto, 600)) + '" alt="' + esc(ev.titulo) + '" loading="lazy" decoding="async">'
                 : '<span class="marco__ano" aria-hidden="true">' + ano + '</span>') +
           '<span class="marco__carimbo" aria-hidden="true">Realizado</span>' +
-        '</div>' +
+          (album ? '<span class="marco__contador" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>' + nf + '</span>' +
+                   '<span class="marco__ver" aria-hidden="true">Ver álbum →</span>' : '') +
+        '</div></div>' +
         '<span class="marco__poste" aria-hidden="true"></span>' +
         '<div class="marco__info">' +
           '<span class="marco__data">' + diasEvento(ev) + '</span>' +
           '<h4>' + esc(ev.titulo) + '</h4>' +
           (ev.local ? '<p class="marco__local">' + esc(ev.local) + '</p>' : '') +
           '<div class="marco__fundo"><span class="marco__tipo">' + (ev.so_mota ? 'Passeio de mota' : 'Aberto a todos') + '</span>' +
-          (album ? '<button type="button" class="marco__fotos" data-album-de="' + ev.id + '">Ver ' + album.fotos.length + ' foto' + (album.fotos.length > 1 ? 's' : '') + ' <span aria-hidden="true">→</span></button>' : '') +
+          (album ? '<span class="marco__fotos" aria-hidden="true">Ver ' + nf + ' foto' + (nf > 1 ? 's' : '') + ' <span>→</span></span>'
+                 : '<span class="marco__embreve">Fotos em breve</span>') +
           '</div></div></li>';
     }).join('');
+    var marcos = pista.querySelectorAll('.marco');
+    if ('IntersectionObserver' in window) {
+      var obs = new IntersectionObserver(function (ents) {
+        ents.forEach(function (en) { if (en.isIntersecting) { en.target.classList.add('visto'); obs.unobserve(en.target); } });
+      }, { threshold: 0.35 });
+      marcos.forEach(function (m) { obs.observe(m); });
+    } else marcos.forEach(function (m) { m.classList.add('visto'); });
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-album-de]');

@@ -558,52 +558,48 @@ html.com-visor { overflow: hidden; }
 
 .so-leitor { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
-/* ---------- Já aconteceu em 3D (viagem noturna) ---------- */
-.passados.com-viagem > .passados__cabeca, .passados.com-viagem > .percurso { display: none; }
-.viagem { position: relative; height: 100vh; height: 100svh; overflow: hidden; background: #060608; isolation: isolate; }
-.viagem__ceu { position: absolute; inset: 0; background:
-    radial-gradient(ellipse 60% 38% at 50% 44%, rgba(208,26,66,.22), transparent 70%),
-    radial-gradient(1.5px 1.5px at 12% 18%, rgba(255,255,255,.55), transparent 60%),
-    radial-gradient(1px 1px at 28% 9%, rgba(255,255,255,.4), transparent 60%),
-    radial-gradient(1.5px 1.5px at 71% 14%, rgba(255,255,255,.5), transparent 60%),
-    radial-gradient(1px 1px at 86% 27%, rgba(255,255,255,.35), transparent 60%),
-    radial-gradient(1px 1px at 55% 7%, rgba(255,255,255,.45), transparent 60%),
-    linear-gradient(180deg, #050507 0%, #0d0a10 40%, #120a0e 48%, #08080a 49%, #060608 100%); }
-.viagem__cena { position: absolute; inset: 0; perspective: 760px; perspective-origin: 50% 40%; }
-.viagem__mundo { position: absolute; left: 50%; top: 66%; width: 0; height: 0; transform-style: preserve-3d; will-change: transform; }
-.viagem__estrada { position: absolute; left: -320px; top: 0; width: 640px; height: calc(var(--fundo) + 1400px); transform-origin: 50% 0; transform: translateZ(1400px) rotateX(90deg) scaleY(-1);
-    background:
-        linear-gradient(90deg, transparent 22px, rgba(243,240,234,.75) 22px 28px, transparent 28px calc(100% - 28px), rgba(243,240,234,.75) calc(100% - 28px) calc(100% - 22px), transparent calc(100% - 22px)),
-        repeating-linear-gradient(180deg, transparent 0 90px, rgba(243,240,234,.85) 90px 190px) 50% 0 / 8px 100% no-repeat,
-        linear-gradient(90deg, #0b0b0d, #19191c 20%, #1d1d20 50%, #19191c 80%, #0b0b0d); }
-.candeeiro { position: absolute; left: 0; top: 0; width: 6px; height: 260px; margin: -260px 0 0 -3px; background: linear-gradient(#2a2a2e, #141416); transform: translate3d(var(--x), 0, var(--z)); }
-.candeeiro::before { content: ""; position: absolute; top: -10px; left: 50%; width: 26px; height: 10px; margin-left: -13px; border-radius: 6px; background: #ffe2a8; box-shadow: 0 0 22px 8px rgba(255,200,120,.55), 0 0 90px 40px rgba(255,180,90,.18); }
-.placa { position: absolute; left: 0; top: 0; width: 300px; transform: translate3d(calc(var(--x) - 150px), -100%, var(--z)) rotateY(var(--ry)); transform-origin: 50% 100%; display: grid; justify-items: center; }
-.placa__cartao { width: 100%; padding: 12px; border-radius: 16px; background: rgba(19,19,21,.94); border: 1px solid var(--linha-forte); box-shadow: 0 30px 60px rgba(0,0,0,.6); transition: box-shadow .5s, border-color .5s; }
-.placa__poste { width: 10px; height: 120px; background: linear-gradient(90deg, #26262a, #3a3a40, #26262a); }
-.placa .marco__foto { --alto-foto: 170px; height: 170px; }
-.placa .marco__info { padding: 12px 4px 2px; }
-.placa .marco__foto img { filter: grayscale(1) brightness(.55); transition: filter .7s; }
-.placa .marco__carimbo { opacity: 0; transform: rotate(-9deg) scale(2.4); transition: opacity .25s, transform .45s cubic-bezier(.3,1.6,.5,1); }
-.placa.acesa .placa__cartao { border-color: rgba(208,26,66,.6); box-shadow: 0 30px 70px rgba(0,0,0,.6), 0 0 60px rgba(208,26,66,.25); }
-.placa.acesa .marco__foto img { filter: none; }
-.placa.acesa .marco__carimbo { opacity: 1; transform: rotate(-9deg) scale(1); }
-.viagem__nevoeiro { position: absolute; inset: 0; pointer-events: none; background:
-    radial-gradient(ellipse 34% 14% at 50% 43%, rgba(12,10,14,.95), transparent 75%),
-    linear-gradient(180deg, transparent 55%, rgba(6,6,8,.0) 70%, rgba(6,6,8,.65) 100%); }
-.viagem__hud { position: absolute; left: var(--margem); right: var(--margem); top: 100px; display: flex; justify-content: space-between; align-items: start; gap: 16px; pointer-events: none; }
-.viagem__rotulo { display: block; font: 700 .78rem/1 var(--fonte); letter-spacing: .16em; text-transform: uppercase; color: var(--texto-3); }
-.viagem__km { display: block; margin-top: 8px; font: 900 clamp(2.4rem, 6vw, 4rem)/.9 var(--fonte-titulo); color: var(--texto); font-variant-numeric: tabular-nums; }
-.viagem__km span { color: var(--vermelho); }
-.viagem__dica { align-self: end; font-size: .85rem; color: var(--texto-2); transition: opacity .4s; }
-.viagem__dica::after { content: " ↓"; display: inline-block; animation: dicaDesce 1.4s ease-in-out infinite; }
-@keyframes dicaDesce { 50% { transform: translateY(4px); } }
-@media (max-width: 699px) {
-    .placa { width: 230px; transform: translate3d(calc(var(--x) - 115px), -100%, var(--z)) rotateY(var(--ry)); }
-    .placa .marco__foto { height: 130px; }
-    .placa .marco__info h4 { font-size: 1.2rem; }
-    .viagem__estrada { left: -230px; width: 460px; }
-    .viagem__cena { perspective: 560px; }
-    .viagem__hud { top: 92px; flex-direction: column; }
-    .viagem__dica { align-self: start; }
+
+/* ---------- Já aconteceu: cartões mais vivos ---------- */
+/* a estrada mexe-se devagar, como se fôssemos a andar */
+.marco::before { animation: estradaAnda 1.6s linear infinite; }
+@keyframes estradaAnda { to { background-position: -34px 50%; } }
+.marco { transition: transform .45s var(--curva); }
+.marco--album { cursor: pointer; }
+.marco--album:hover, .marco--album:focus-within { transform: translateY(-6px); }
+/* botão invisível que cobre o cartão todo */
+.marco__abrir { position: absolute; inset: -6px; z-index: 3; border: 0; background: none; padding: 0; cursor: pointer; border-radius: calc(var(--raio) + 4px); }
+.marco__abrir:focus-visible { outline: 2px solid var(--vermelho); outline-offset: 2px; }
+/* pilha de fotos: duas "fotos" por trás que se abrem em leque */
+.marco__pilha { position: relative; height: var(--alto-foto); }
+.marco__pilha .marco__foto { position: relative; z-index: 1; transition: border-color .4s, box-shadow .4s; }
+.marco--album .marco__pilha::before, .marco--album .marco__pilha::after { content: ""; position: absolute; inset: 0; border-radius: var(--raio); border: 1px solid var(--linha-forte); background: var(--asfalto-3) var(--capa, none) center / cover; filter: grayscale(1) brightness(.4); transition: transform .5s var(--curva); }
+.marco--album .marco__pilha::before { transform: rotate(-2.5deg) translate(-4px, 3px); }
+.marco--album .marco__pilha::after { transform: rotate(2deg) translate(4px, 2px); }
+.marco--album:hover .marco__pilha::before { transform: rotate(-7deg) translate(-16px, 6px); }
+.marco--album:hover .marco__pilha::after { transform: rotate(6deg) translate(16px, 4px); }
+.marco--album:hover .marco__foto { border-color: rgba(208,26,66,.7); box-shadow: 0 18px 40px rgba(0,0,0,.55), 0 0 0 1px rgba(208,26,66,.4); }
+/* ano em contorno ganha cor ao passar */
+.marco__ano { transition: color .5s, -webkit-text-stroke-color .5s, transform .6s var(--curva); }
+.marco:hover .marco__ano { color: rgba(208,26,66,.16); -webkit-text-stroke-color: rgba(243,240,234,.55); transform: scale(1.06); }
+/* carimbo bate ao entrar no ecrã e ao passar o rato */
+.marco__carimbo { animation: carimbo .5s cubic-bezier(.3,1.6,.5,1) both; animation-delay: calc(.25s + var(--i, 0) * .08s); animation-play-state: paused; }
+.marco.visto .marco__carimbo { animation-play-state: running; }
+@keyframes carimbo { from { opacity: 0; transform: rotate(-9deg) scale(2.3); } to { opacity: 1; transform: rotate(-9deg) scale(1); } }
+/* número de fotos e "Ver álbum" por cima da foto */
+.marco__contador { position: absolute; left: 12px; bottom: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 999px; background: rgba(12,12,13,.78); backdrop-filter: blur(6px); color: var(--texto); font: 700 .8rem/1 var(--fonte); }
+.marco__contador svg { width: 15px; height: 15px; }
+.marco__ver { position: absolute; right: 12px; bottom: 12px; z-index: 2; padding: 7px 13px; border-radius: 999px; background: var(--vermelho); color: #fff; font: 700 .8rem/1 var(--fonte); opacity: 0; transform: translateY(8px); transition: opacity .3s, transform .35s var(--curva); }
+.marco--album:hover .marco__ver, .marco--album:focus-within .marco__ver { opacity: 1; transform: none; }
+.marco--album .marco__foto::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 50%, rgba(0,0,0,.55)); pointer-events: none; }
+/* o ponto da estrada pulsa a vermelho */
+.marco__poste { transition: background .3s; }
+.marco:hover .marco__poste { background: var(--vermelho); animation: pulsa 1.1s ease-out infinite; }
+@keyframes pulsa { 0% { box-shadow: 0 0 0 4px var(--asfalto), 0 0 0 5px rgba(208,26,66,.6); } 100% { box-shadow: 0 0 0 4px var(--asfalto), 0 0 0 16px rgba(208,26,66,0); } }
+.marco:hover h4 { color: #fff; }
+.marco__embreve { font-size: .78rem; color: var(--texto-3); }
+@media (hover: none) { .marco__ver { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+    .marco::before, .marco:hover .marco__poste { animation: none; }
+    .marco__carimbo { animation: none; }
+    .marco, .marco--album .marco__pilha::before, .marco--album .marco__pilha::after { transition: none; }
 }
