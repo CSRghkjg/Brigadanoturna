@@ -73,4 +73,4 @@ Qualquer servidor de ficheiros serve, por exemplo: `python3 -m http.server 8000`
 - `index.html`: título, descrição, endereço oficial (*canonical*), imagem de partilha (`assets/img/partilha.jpg`, 1200×630) e dados estruturados do grupo.
 - `assets/js/dados.js`: acrescenta os dados estruturados dos próximos eventos e das perguntas frequentes.
 - `robots.txt`, `sitemap.xml`, `llms.txt` e `404.html` na raiz. A app (`/app/`) não aparece no Google.
-- **Se o site passar para um domínio próprio**, trocar `https://brigadanoturna.vercel.app/` pelo novo endereço em `index.html`, `robots.txt`, `sitemap.xml` e `llms.txt`.
+- **Se o site passar para um domínio próprio**, trocar `https://www.brigadanoturna.pt/` pelo novo endereço em `index.html`, `robots.txt`, `sitemap.xml` e `llms.txt`.

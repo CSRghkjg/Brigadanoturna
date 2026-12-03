@@ -4,4 +4,4 @@ Allow: /
 Disallow: /app/
 Disallow: /supabase/
 
-Sitemap: https://brigadanoturna.vercel.app/sitemap.xml
+Sitemap: https://www.brigadanoturna.pt/sitemap.xml
