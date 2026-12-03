@@ -11,7 +11,7 @@ window.BN_CONFIG = {
   contaPresidente: 'presidente@brigadanoturna.app',
   cloudinaryNome: 'bt23gvr4',
   cloudinaryPreset: 'brigada_noturna',
-  email: 'brigadanoturnapap@gmail.com',
+  email: 'bn.gmotard@gmail.com',
   instagram: 'https://www.instagram.com/brigadanoturna/',
   facebook: 'https://www.facebook.com/brigada.noturna/',
 };
