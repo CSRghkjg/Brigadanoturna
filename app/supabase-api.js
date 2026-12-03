@@ -8,6 +8,7 @@ const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseChave, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'bn-presidente' },
 });
 const BUCKET = CFG.bucketImagens;
+const CONTA = CFG.contaPresidente || 'presidente@brigadanoturna.app';
 
 // ---------- Datas sempre em hora de Portugal ----------
 const FMT_LX = new Intl.DateTimeFormat('en-GB', {
@@ -31,7 +32,7 @@ function lisboaParaISO(data, hora) {
 // ---------- Erros em português ----------
 function traduzir(erro) {
   const m = (erro && (erro.message || erro.error_description || erro.msg)) || '';
-  if (/Invalid login credentials/i.test(m)) return 'Email ou palavra-passe errados.';
+  if (/Invalid login credentials/i.test(m)) return 'Palavra-passe errada.';
   if (/Email not confirmed/i.test(m)) return 'Ainda não confirmaste o email. Abre o link que o Supabase te enviou e volta a entrar.';
   if (/rate limit|too many/i.test(m)) return 'Demasiadas tentativas. Espera uns minutos e tenta outra vez.';
   if (/User already registered/i.test(m)) return 'Já existe uma conta com esse email. Usa "Entrar".';
@@ -117,31 +118,19 @@ async function api(acao, dados = {}) {
       if (sessao) autenticado = await ePresidente();
       return { configurado, autenticado, csrf: autenticado ? 'supabase' : null, email: false, utilizador: sessao?.user?.email || null };
     }
-    case 'configurar': { // primeira vez: cria a conta do presidente
-      // Se a conta já foi criada (e o email confirmado), entra com ela em vez de criar outra
-      const tentativa = await sb.auth.signInWithPassword({ email: g('email'), password: g('password') });
-      if (tentativa.error && /Email not confirmed/i.test(tentativa.error.message)) throw new Error(traduzir(tentativa.error));
-      if (!tentativa.error) {
-        if (!(await sim(sb.rpc('reivindicar_presidencia')))) { await sb.auth.signOut(); throw new Error('Já existe um presidente. Entra com a conta dele.'); }
-        return { csrf: 'supabase' };
-      }
-      const { data, error } = await sb.auth.signUp({ email: g('email'), password: g('password'), options: { emailRedirectTo: location.href.split('#')[0] } });
-      if (error) throw new Error(traduzir(error));
-      if (!data.session) return { confirmar: true }; // o Supabase pede confirmação por email
-      if (!(await sim(sb.rpc('reivindicar_presidencia')))) { await sb.auth.signOut(); throw new Error('Já existe um presidente. Entra com a conta dele.'); }
+    case 'configurar': { // primeira vez: define a palavra-passe única
+      await sim(sb.rpc('definir_palavra_passe', { palavra_passe: g('password') }));
+      await sim(sb.auth.signInWithPassword({ email: CONTA, password: g('password') }));
       return { csrf: 'supabase' };
     }
     case 'entrar': {
-      await sim(sb.auth.signInWithPassword({ email: g('email'), password: g('password') }));
+      await sim(sb.auth.signInWithPassword({ email: CONTA, password: g('password') }));
       if (!(await sim(sb.rpc('reivindicar_presidencia')))) {
         await sb.auth.signOut();
-        throw new Error('Esta conta não é a do presidente.');
+        throw new Error('Palavra-passe errada.');
       }
       return { csrf: 'supabase' };
     }
-    case 'recuperar':
-      await sim(sb.auth.resetPasswordForEmail(g('email'), { redirectTo: location.href.split('#')[0] }));
-      return {};
     case 'nova_password':
       await sim(sb.auth.updateUser({ password: g('nova') }));
       return {};

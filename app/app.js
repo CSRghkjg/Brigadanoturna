@@ -215,57 +215,37 @@ function mostrarEntrada(expirou = false, configurado = true, aviso = '') {
       <img src="icons/icon-512.png" alt="Brigada Noturna">
       <h1>${configurado ? 'Área do<br>presidente' : 'Bem-vindo,<br>presidente'}</h1>
       <p>${aviso ? esc(aviso) : configurado ? (expirou ? 'A sessão terminou. Entra outra vez.' : 'Gere as dúvidas, os eventos, a galeria e a loja do site.')
-        : 'É a primeira vez que a app é aberta. Cria a conta do presidente com o teu email e uma palavra-passe (mínimo 8 caracteres).'}</p>
+        : 'É a primeira vez que a app é aberta. Escolhe a palavra-passe da área do presidente (mínimo 8 caracteres). Vai ser a única forma de entrar.'}</p>
       <form novalidate>
+        <input type="text" name="username" value="Brigada Noturna" autocomplete="username" hidden readonly>
         <div class="campo">
-          <label for="em">Email</label>
-          <input id="em" name="email" type="email" autocomplete="username" required spellcheck="false">
-        </div>
-        <div class="campo">
-          <label for="pw">Palavra-passe</label>
+          <label for="pw">${configurado ? 'Palavra-passe' : 'Nova palavra-passe'}</label>
           <input id="pw" name="password" type="password" autocomplete="${configurado ? 'current-password' : 'new-password'}" required minlength="8">
         </div>
         ${configurado ? '' : `<div class="campo"><label for="pw2">Repetir palavra-passe</label>
           <input id="pw2" name="password2" type="password" autocomplete="new-password" required minlength="8"></div>`}
         <p class="erro-form" role="alert"></p>
-        <button class="botao botao--largo" type="submit">${configurado ? 'Entrar' : 'Criar conta e entrar'}</button>
-        ${configurado ? '<button type="button" class="ligacao-texto" data-recuperar>Esqueci-me da palavra-passe</button>' : ''}
+        <button class="botao botao--largo" type="submit">${configurado ? 'Entrar' : 'Guardar e entrar'}</button>
       </form>
       <div data-bloco-instalar>${blocoInstalar()}</div>
     </div></main>`;
   const form = $('form', raiz);
-  $('#em', form).focus();
+  $('#pw', form).focus();
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const erro = $('.erro-form', form);
-    const email = form.email.value.trim();
     const pw = form.password.value;
-    if (!form.email.checkValidity()) { erro.textContent = 'Escreve um email válido.'; form.email.focus(); return; }
     if (!configurado && pw !== form.password2.value) { erro.textContent = 'As palavras-passe não são iguais.'; return; }
     if (pw.length < (configurado ? 1 : 8)) { erro.textContent = configurado ? 'Escreve a palavra-passe.' : 'Usa pelo menos 8 caracteres.'; return; }
     erro.textContent = '';
     try {
-      const r = await ocupado($('button[type=submit]', form), () => api(configurado ? 'entrar' : 'configurar', { email, password: pw }));
-      if (r.confirmar) {
-        mostrarEntrada(false, true, `Conta criada. Enviámos um email para ${email}: abre o link para confirmar e depois entra aqui.`);
-        return;
-      }
+      const r = await ocupado($('button[type=submit]', form), () => api(configurado ? 'entrar' : 'configurar', { password: pw }));
       S.csrf = r.csrf;
       iniciar();
     } catch (e) {
       erro.textContent = e.message;
       form.password.select();
     }
-  });
-  const recuperar = $('[data-recuperar]', form);
-  if (recuperar) recuperar.addEventListener('click', async () => {
-    const erro = $('.erro-form', form);
-    if (!form.email.checkValidity() || !form.email.value) { erro.textContent = 'Escreve primeiro o teu email, em cima.'; form.email.focus(); return; }
-    try {
-      await api('recuperar', { email: form.email.value.trim() });
-      erro.textContent = '';
-      avisar('Se o email estiver certo, vais receber um link para escolher uma nova palavra-passe.');
-    } catch (e) { erro.textContent = e.message; }
   });
 }
 

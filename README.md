@@ -17,7 +17,7 @@ Netlify ou GitHub Pages. Não há PHP nem MySQL.
 - **Anti-spam** nas dúvidas: no máximo 3 mensagens em 15 minutos pelo mesmo endereço de internet ou email, e 30 no total.
 - **Galeria**: cada foto pertence a um evento (escolhe-se o evento ao carregar). No site há filtros por evento; se o evento for apagado, as fotos dele também saem.
 - **Fotos** carregadas na app: vão para a **Cloudinary** (conta `bt23gvr4`, *upload preset* `brigada_noturna`, pasta `brigada-noturna/`), que as serve no formato e tamanho certos para cada ecrã. Se a Cloudinary falhar, ficam no Supabase Storage, pasta `imagens` (leitura pública, escrita só do presidente).
-- **Login**: Supabase Auth (email + palavra-passe, com "Esqueci-me da palavra-passe").
+- **Entrada na app**: só uma **palavra-passe única** (sem email). Por trás é uma conta do Supabase Auth com identificador fixo; a base de dados não deixa existir uma segunda conta.
 - Tudo isto está escrito em `supabase/migrations/` (para recriar o projeto, basta aplicar esses ficheiros por ordem).
 
 A ligação está em `assets/js/config.js`: o endereço do projeto e a chave **publishable**, que é pública
@@ -37,8 +37,9 @@ Importar este repositório do GitHub; não há passo de *build* (é um site est�
 
 ### Depois de pôr online (no Supabase)
 1. **Authentication → URL Configuration → Site URL**: o endereço do site com `/app/` (ex.: `https://o-teu-dominio/app/`). É para lá que vão os links de confirmação e de "nova palavra-passe".
-2. Abrir **`https://o-teu-dominio/app/`** e **criar a conta do presidente** (email + palavra-passe). Confirmar o email e entrar: a primeira conta a entrar fica como presidente.
-3. **Authentication → Sign In / Providers → desligar "Allow new users to sign up"**. Assim mais ninguém consegue criar contas (e mesmo que criasse, não teria permissões).
+2. Abrir **`https://o-teu-dominio/app/`** e **escolher a palavra-passe** (só aparece na primeira vez). A partir daí, a app só pede essa palavra-passe.
+3. (Opcional) **Authentication → Sign In / Providers → desligar "Allow new users to sign up"**. A base de dados já recusa uma segunda conta; isto é só uma camada extra.
+4. Para mudar a palavra-passe: na app, **Definições → Mudar palavra-passe**. Se a esqueceres: no Supabase, **SQL Editor** → `update auth.users set encrypted_password = extensions.crypt('NOVA-PALAVRA-PASSE', extensions.gen_salt('bf'));`
 
 ## Instalar a app no telemóvel do presidente
 - **Android (Chrome):** abrir `/app/` → menu ⋮ → **Instalar app**.
