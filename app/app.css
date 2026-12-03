@@ -237,3 +237,18 @@ svg.i--pequeno { width: 16px; height: 16px; vertical-align: -3px; }
 /* Capa do álbum */
 .foto { position: relative; }
 .foto__capa { position: absolute; top: 6px; left: 6px; padding: 3px 8px; border-radius: 999px; background: var(--vermelho, #d01a42); color: #fff; font: 700 .68rem/1.2 inherit; font-style: normal; letter-spacing: .06em; text-transform: uppercase; }
+
+/* Selecionar várias fotos */
+.galeria-ferramentas { display: flex; justify-content: flex-end; margin-bottom: -8px; }
+.a-selecionar .foto { cursor: pointer; }
+.a-selecionar .foto::after { content: ""; position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; background: rgba(0,0,0,.35); box-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.a-selecionar .foto[aria-pressed="true"]::after { background: var(--vermelho) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12.5 4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 15px no-repeat; border-color: var(--vermelho); }
+.a-selecionar .foto[aria-pressed="true"] img { opacity: .6; transform: scale(.92); border-radius: 8px; }
+.a-selecionar .foto img { transition: transform .18s, opacity .18s; }
+.a-selecionar .foto__capa { display: none; }
+.barra-selecao { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(20px + var(--seguro-baixo)); z-index: 50; display: flex; align-items: center; gap: 14px; justify-content: space-between; width: min(520px, calc(100vw - 24px)); padding: 10px 10px 10px 18px; border-radius: 16px; background: var(--sup); border: 1px solid var(--linha-forte); box-shadow: 0 12px 40px rgba(0,0,0,.55); animation: subir .25s; font-weight: 600; }
+.barra-selecao .botao:disabled { opacity: .45; }
+@media (max-width: 899px) { .barra-selecao { bottom: calc(84px + var(--seguro-baixo)); } }
+[hidden] { display: none !important; }
+.barra-selecao [data-apagar-sel]:not(:disabled) { background: var(--vermelho); border-color: var(--vermelho); color: #fff; }
+.grupo-fotos__cabeca { flex-wrap: wrap; }

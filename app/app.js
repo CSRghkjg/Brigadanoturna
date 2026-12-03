@@ -38,6 +38,7 @@ const ICONES = {
   site: '<path d="M14 3h7v7M10 14 21 3M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5"/>',
   sair: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
   mais: '<path d="M12 5v14M5 12h14"/>',
+  visto: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   fechar: '<path d="M18 6 6 18M6 6l12 12"/>',
   cima: '<path d="m18 15-6-6-6 6"/>',
   baixo: '<path d="m6 9 6 6 6-6"/>',
@@ -518,9 +519,17 @@ function editarEvento(ev = null) {
 }
 
 // ---------- Galeria (cada foto pertence a um evento) ----------
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-aba]') && !e.target.closest('[data-aba="galeria"]')) {
+    const barra = document.querySelector('.barra-selecao'); if (barra) barra.remove();
+  }
+});
 const rotuloEvento = (e) => `${e.titulo} · ${dataCurta(e.data_inicio)}`;
 
+const SEL = { ativo: false, ids: new Set() };
+
 async function verGaleria() {
+  SEL.ativo = false; SEL.ids.clear();
   botaoCabeca('Adicionar fotos', () => escolherFotos());
   const cont = $('[data-conteudo]');
   try {
@@ -537,20 +546,84 @@ async function verGaleria() {
       grupos.get(ev.id).fotos.push(f);
     });
     const lista = [...grupos.values()].sort((a, b) => instante(b.ev.data_inicio) - instante(a.ev.data_inicio));
-    cont.innerHTML = lista.map((g) => `
-      <div class="grupo-fotos">
+    cont.innerHTML = `<div class="galeria-ferramentas">
+        <button class="botao botao--sec botao--pequeno" data-selecionar>${icone('visto')}Selecionar várias</button></div>` + lista.map((g) => `
+      <div class="grupo-fotos" data-grupo="${g.ev.id}">
         <div class="grupo-fotos__cabeca">
           <h2 class="subtitulo">${esc(rotuloEvento(g.ev))} <span>· ${g.fotos.length} foto${g.fotos.length > 1 ? 's' : ''}</span></h2>
           <button class="botao botao--sec botao--pequeno" data-adicionar-a="${g.ev.id}">${icone('mais')}Adicionar</button>
+          <button class="botao botao--sec botao--pequeno" data-todas="${g.ev.id}" hidden>Selecionar todas</button>
         </div>
         <div class="grelha-fotos">${g.fotos.map((f, k) => `
-          <button class="foto" data-foto-id="${f.id}" aria-label="${esc(f.legenda || 'Foto de ' + g.ev.titulo)}${k === 0 ? ' (capa)' : ''}">
+          <button class="foto" data-foto-id="${f.id}" data-do-evento="${g.ev.id}" aria-label="${esc(f.legenda || 'Foto de ' + g.ev.titulo)}${k === 0 ? ' (capa)' : ''}">
             <img src="${esc(urlFoto(f.imagem))}" alt="" loading="lazy">${k === 0 ? '<em class="foto__capa">Capa</em>' : ''}${f.legenda ? `<span>${esc(f.legenda)}</span>` : ''}</button>`).join('')}</div>
       </div>`).join('');
     const capas = new Set(lista.map((g) => g.fotos[0].id));
-    $$('[data-foto-id]', cont).forEach((b) => b.addEventListener('click', () => editarFoto(itens.find((f) => f.id == b.dataset.fotoId), capas.has(Number(b.dataset.fotoId)))));
+    $$('[data-foto-id]', cont).forEach((b) => b.addEventListener('click', () => {
+      if (SEL.ativo) return alternarFoto(b);
+      editarFoto(itens.find((f) => f.id == b.dataset.fotoId), capas.has(Number(b.dataset.fotoId)));
+    }));
+    $('[data-selecionar]', cont).addEventListener('click', () => modoSelecao(!SEL.ativo));
+    $$('[data-todas]', cont).forEach((b) => b.addEventListener('click', () => {
+      const fotos = $$(`[data-do-evento="${b.dataset.todas}"]`, cont);
+      const todas = fotos.every((f) => SEL.ids.has(Number(f.dataset.fotoId)));
+      fotos.forEach((f) => alternarFoto(f, !todas));
+    }));
     $$('[data-adicionar-a]', cont).forEach((b) => b.addEventListener('click', () => escolherFotos(Number(b.dataset.adicionarA))));
   } catch (e) { erroLista(cont, e); }
+}
+
+// ---- Seleção de várias fotos para apagar de uma vez ----
+function modoSelecao(ligar) {
+  const cont = $('[data-conteudo]');
+  SEL.ativo = ligar;
+  SEL.ids.clear();
+  cont.classList.toggle('a-selecionar', ligar);
+  $$('.foto', cont).forEach((f) => f.setAttribute('aria-pressed', 'false'));
+  $$('[data-todas]', cont).forEach((b) => { b.hidden = !ligar; });
+  $$('[data-adicionar-a]', cont).forEach((b) => { b.hidden = ligar; });
+  $('[data-selecionar]', cont).innerHTML = ligar ? 'Cancelar' : `${icone('visto')}Selecionar várias`;
+  let barra = $('.barra-selecao');
+  if (ligar && !barra) {
+    barra = document.createElement('div');
+    barra.className = 'barra-selecao';
+    barra.innerHTML = '<span data-n-sel>Toca nas fotos para as escolher</span><button class="botao botao--perigo" data-apagar-sel disabled>Apagar</button>';
+    document.body.appendChild(barra);
+    $('[data-apagar-sel]', barra).addEventListener('click', apagarSelecionadas);
+  }
+  if (!ligar && barra) barra.remove();
+  atualizarSelecao();
+}
+function alternarFoto(botao, forcar) {
+  const id = Number(botao.dataset.fotoId);
+  const escolher = forcar ?? !SEL.ids.has(id);
+  if (escolher) SEL.ids.add(id); else SEL.ids.delete(id);
+  botao.setAttribute('aria-pressed', String(escolher));
+  atualizarSelecao();
+}
+function atualizarSelecao() {
+  const barra = $('.barra-selecao');
+  if (!barra) return;
+  const n = SEL.ids.size;
+  $('[data-n-sel]', barra).textContent = n ? `${n} foto${n > 1 ? 's' : ''} escolhida${n > 1 ? 's' : ''}` : 'Toca nas fotos para as escolher';
+  const b = $('[data-apagar-sel]', barra);
+  b.disabled = !n;
+  b.textContent = n ? `Apagar ${n}` : 'Apagar';
+  $$('[data-todas]').forEach((t) => {
+    const fotos = $$(`[data-do-evento="${t.dataset.todas}"]`);
+    t.textContent = fotos.length && fotos.every((f) => SEL.ids.has(Number(f.dataset.fotoId))) ? 'Tirar seleção' : 'Selecionar todas';
+  });
+}
+async function apagarSelecionadas() {
+  const n = SEL.ids.size;
+  if (!n || !confirmar(`Apagar ${n} foto${n > 1 ? 's' : ''} do site? Não dá para desfazer.`)) return;
+  const b = $('[data-apagar-sel]');
+  try {
+    const r = await ocupado(b, () => api('galeria_apagar_varias', { ids: [...SEL.ids] }));
+    avisar(`${r.apagadas} foto${r.apagadas > 1 ? 's apagadas' : ' apagada'}.`);
+    const barra = $('.barra-selecao'); if (barra) barra.remove();
+    verGaleria();
+  } catch (e) { avisar(e.message, true); }
 }
 
 // Painel para adicionar fotos: 1) evento (obrigatório) 2) fotos 3) legenda (opcional)

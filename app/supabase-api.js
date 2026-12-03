@@ -237,6 +237,15 @@ async function api(acao, dados = {}) {
       await sim(sb.from('galeria').update({ ordem: (primeira ? primeira.ordem : 0) - 1 }).eq('id', id));
       return {};
     }
+    case 'galeria_apagar_varias': {
+      const ids = (dados.ids || []).map(Number).filter(Boolean);
+      if (!ids.length) throw new Error('Não escolheste nenhuma foto.');
+      const fotos = await sim(sb.from('galeria').select('imagem').in('id', ids));
+      await sim(sb.from('galeria').delete().in('id', ids));
+      const caminhos = fotos.map((f) => caminhoNoBucket(f.imagem)).filter(Boolean);
+      if (caminhos.length) await sb.storage.from(BUCKET).remove(caminhos);
+      return { apagadas: fotos.length };
+    }
     case 'galeria_apagar': {
       const f = await sim(sb.from('galeria').select('imagem').eq('id', id).single());
       await sim(sb.from('galeria').delete().eq('id', id));

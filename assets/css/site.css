@@ -270,13 +270,13 @@ p { margin: 0; }
 .album:hover img, .album:focus-visible img { transform: scale(1.05); filter: saturate(1.05); }
 .album:focus-visible { outline: 2px solid var(--vermelho); outline-offset: 3px; }
 .album__info { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; padding: 20px; display: grid; gap: 6px; }
-.album__info small { font: 700 .74rem/1 var(--fonte); letter-spacing: .14em; text-transform: uppercase; color: var(--vermelho); }
+.album__info small { justify-self: start; padding: 5px 9px; border-radius: 6px; background: var(--verde); color: #fff; font: 700 .74rem/1 var(--fonte); letter-spacing: .12em; text-transform: uppercase; }
 .album__info strong { font: 800 clamp(1.35rem, 2.1vw, 1.7rem)/1.05 var(--fonte-titulo); text-transform: uppercase; letter-spacing: .01em; }
 .album__info span { font-size: .9rem; line-height: 1.45; color: rgba(255,255,255,.78); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .album__n { position: absolute; top: 14px; right: 14px; z-index: 1; padding: 6px 11px; border-radius: 999px; background: rgba(12,12,13,.72); border: 1px solid rgba(255,255,255,.18); font-size: .78rem; font-weight: 600; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
 
 /* Visor do álbum */
-.album-visor { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #080809; color: var(--texto); display: none; grid-template-rows: auto 1fr auto auto; }
+.album-visor { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #080809; color: var(--texto); display: none; grid-template-rows: auto 1fr auto; }
 .album-visor[open] { display: grid; animation: albumEntra .35s var(--curva); }
 .album-visor::backdrop { background: rgba(0,0,0,.6); }
 html.com-visor { overflow: hidden; }
@@ -296,7 +296,7 @@ html.com-visor { overflow: hidden; }
 .album-visor__seta--seg { right: max(12px, calc(var(--margem) - 8px)); }
 .album-visor--uma .album-visor__seta, .album-visor--uma .album-visor__minis { display: none; }
 .album-visor__legenda { text-align: center; color: var(--texto-2); padding: 10px var(--margem) 0; min-height: 1.6em; }
-.album-visor__minis { display: flex; gap: 8px; overflow-x: auto; padding: 12px var(--margem) max(16px, env(safe-area-inset-bottom)); scrollbar-width: none; justify-content: safe center; }
+.album-visor__minis { display: flex; gap: 8px; overflow-x: auto; padding: 16px var(--margem) max(16px, env(safe-area-inset-bottom)); scrollbar-width: none; justify-content: safe center; }
 .album-visor__minis::-webkit-scrollbar { display: none; }
 .album-visor__minis button { flex: none; width: 64px; height: 64px; padding: 0; border: 2px solid transparent; border-radius: 8px; overflow: hidden; cursor: pointer; background: var(--asfalto-3); opacity: .55; transition: opacity .2s, border-color .2s; }
 .album-visor__minis button[aria-current="true"] { opacity: 1; border-color: var(--vermelho); }

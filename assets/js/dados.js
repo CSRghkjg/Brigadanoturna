@@ -162,6 +162,14 @@
     if (t.length <= n) return t;
     return t.slice(0, n).replace(/[\s,.;:!?-]+\S*$/, '') + '…';
   }
+  function diasEvento(ev) {
+    var a = lx(ev.data_inicio), b = ev.data_fim ? lx(ev.data_fim) : null;
+    var ini = a.getDate() + ' ' + MESES_CURTOS[a.getMonth()];
+    if (!b || b.toDateString() === a.toDateString()) return ini + ' ' + a.getFullYear();
+    if (a.getFullYear() !== b.getFullYear()) return ini + ' ' + a.getFullYear() + ' – ' + b.getDate() + ' ' + MESES_CURTOS[b.getMonth()] + ' ' + b.getFullYear();
+    if (a.getMonth() === b.getMonth()) return a.getDate() + ' – ' + b.getDate() + ' ' + MESES_CURTOS[a.getMonth()] + ' ' + a.getFullYear();
+    return ini + ' – ' + b.getDate() + ' ' + MESES_CURTOS[b.getMonth()] + ' ' + a.getFullYear();
+  }
   function desenharGaleria(fotos) {
     fotos = (fotos || []).filter(function (f) { return f.eventos; });
     if (!fotos.length) return;
@@ -175,13 +183,13 @@
     var ul = $('[data-galeria]');
     ul.className = 'albuns';
     ul.innerHTML = lista.map(function (a, i) {
-      var d = lx(a.ev.data_inicio), capa = a.fotos[0], n = a.fotos.length;
+      var capa = a.fotos[0], n = a.fotos.length;
       var comLegenda = a.fotos.filter(function (f) { return f.legenda; })[0];
       var desc = comLegenda ? resumo(comLegenda.legenda, 110) : ''; // legenda da capa (ou da 1.ª foto que tiver legenda)
       return '<li class="revela" style="--i:' + (i % 3) + '"><button type="button" class="album" data-album="' + a.ev.id + '" aria-label="Ver as ' + n + ' fotos de ' + esc(a.ev.titulo) + '">' +
         imgGaleria(capa.imagem, '') +
         '<span class="album__n">' + n + ' foto' + (n > 1 ? 's' : '') + '</span>' +
-        '<span class="album__info"><small>' + MESES_CURTOS[d.getMonth()] + ' ' + d.getFullYear() + '</small>' +
+        '<span class="album__info"><small>' + diasEvento(a.ev) + '</small>' +
         '<strong>' + esc(a.ev.titulo) + '</strong>' + (desc ? '<span>' + esc(desc) + '</span>' : '') + '</span></button></li>';
     }).join('');
     ul.addEventListener('click', function (ev) {
@@ -207,7 +215,6 @@
         '<button type="button" class="album-visor__seta album-visor__seta--ant" data-a-ant aria-label="Foto anterior">‹</button>' +
         '<img alt="" data-a-img>' +
         '<button type="button" class="album-visor__seta album-visor__seta--seg" data-a-seg aria-label="Foto seguinte">›</button></div>' +
-        '<p class="album-visor__legenda" data-a-legenda></p>' +
         '<div class="album-visor__minis" data-a-minis></div>';
       document.body.appendChild(visorAlbum);
       visorAlbum.addEventListener('close', function () { var l = window.BNlenis && window.BNlenis(); if (l) l.start(); document.documentElement.classList.remove('com-visor'); });
@@ -237,8 +244,7 @@
       var f = fs[i], img = $('[data-a-img]', visorAlbum);
       img.classList.remove('entrar'); void img.offsetWidth; img.classList.add('entrar');
       img.src = window.BNnuvem(f.imagem);
-      img.alt = f.legenda || 'Foto de ' + visorAlbum._album.ev.titulo;
-      $('[data-a-legenda]', visorAlbum).textContent = f.legenda || '';
+      img.alt = 'Foto ' + (i + 1) + ' de ' + visorAlbum._album.ev.titulo;
       $('[data-a-contador]', visorAlbum).textContent = n > 1 ? (i + 1) + ' / ' + n : '';
       [].forEach.call($('[data-a-minis]', visorAlbum).children, function (m, k) { m.setAttribute('aria-current', String(k === i)); if (k === i && m.scrollIntoView) m.scrollIntoView({ block: 'nearest', inline: 'center' }); });
       // pré-carregar a seguinte
@@ -334,7 +340,7 @@
   function arrancar() {
     var pedidos = [
       api('eventos?select=id,titulo,data_inicio,data_fim,local,descricao,so_mota,imagem&visivel=eq.true&order=data_inicio.desc&limit=60').then(desenharEventos),
-      api('galeria?select=id,imagem,legenda,ordem,eventos(id,titulo,data_inicio,descricao)&order=ordem.asc,id.asc&limit=500').then(desenharGaleria),
+      api('galeria?select=id,imagem,legenda,ordem,eventos(id,titulo,data_inicio,data_fim)&order=ordem.asc,id.asc&limit=500').then(desenharGaleria),
       api('produtos?select=nome,descricao,preco,imagem,imagem_verso&visivel=eq.true&order=ordem.asc,id.asc').then(desenharLoja),
       api('rpc/perguntas_frequentes', { metodo: 'POST', corpo: '{}' }).then(desenharPerguntas),
     ].map(function (p) { return p.catch(function (e) { if (window.console) console.warn('Supabase:', e.message); }); });
