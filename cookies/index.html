@@ -10,7 +10,7 @@
     <link rel="icon" href="/assets/img/favicon.png" type="image/png">
     <link rel="stylesheet" href="/assets/css/fontes.css?v=1">
     <link rel="stylesheet" href="/assets/css/legal.css?v=2">
-    <link rel="stylesheet" href="/assets/css/consentimento.css?v=2">
+    <link rel="stylesheet" href="/assets/css/consentimento.css?v=3">
 </head>
 <body>
 <header class="topo">
@@ -37,7 +37,7 @@
     <div class="tabela"><table>
         <thead><tr><th>Nome</th><th>De quem</th><th>Para quê</th><th>Duração</th></tr></thead>
         <tbody>
-            <tr><td><code>bn-consentimento</code> (armazenamento local)</td><td>Brigada Noturna</td><td>Guardar que aceitaste os Termos e Condições e a tua escolha sobre cookies, para não voltarmos a perguntar em cada visita</td><td>12 meses</td></tr>
+            <tr><td><code>bn-consentimento</code> (armazenamento local)</td><td>Brigada Noturna</td><td>Guardar a tua escolha sobre cookies, para não voltarmos a perguntar em cada visita</td><td>12 meses</td></tr>
             <tr><td><code>sb-…-auth-token</code> (armazenamento local)</td><td>Brigada Noturna (Supabase)</td><td>Manter a sessão iniciada na área do presidente. Só é criado para quem entra nessa área</td><td>Até terminar a sessão</td></tr>
         </tbody>
     </table></div>
@@ -55,7 +55,7 @@
     <p>Não usamos Google Analytics nem outras ferramentas de estatística, cookies de publicidade, pixéis do Facebook ou do Instagram, nem nenhuma forma de te seguir entre sites. As fontes de letra estão alojadas no nosso próprio servidor, por isso não fazem pedidos à Google.</p>
 
     <h2 id="definicoes">3. Mudar a tua escolha</h2>
-    <p>Na primeira visita pedimos-te que aceites os Termos e Condições e que escolhas os cookies. Podes mudar de ideias quando quiseres:</p>
+    <p>Na primeira visita aparece um aviso no canto do ecrã para escolheres se aceitas os cookies do mapa. Podes mudar de ideias quando quiseres:</p>
     <p><button type="button" class="botao" data-cookies-abrir>Abrir definições de cookies</button></p>
     <p>Também podes apagar ou bloquear cookies nas definições do teu navegador. Se apagares os dados do site, voltamos a perguntar-te na próxima visita.</p>
 
@@ -74,7 +74,7 @@
         <span>Supported by: <a href="https://destaca.site" target="_blank" rel="noopener">destaca.site</a></span>
     </div>
 </footer>
-<script src="/assets/js/consentimento.js?v=2" defer></script>
+<script src="/assets/js/consentimento.js?v=3" defer></script>
 <script>document.querySelector('[data-ano]').textContent = new Date().getFullYear();</script>
 </body>
 </html>
