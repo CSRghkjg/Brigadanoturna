@@ -336,7 +336,8 @@ window.BNiniciarSite = function () {
         gsap.fromTo(lote.map(function (li) { return $('img', li); }), { scale: 1.15 }, { scale: 1, duration: 1.1, ease: 'expo.out', stagger: 0.07, clearProps: 'transform' });
     });
     grupo('.produto', { autoAlpha: 0, y: 44 }, { autoAlpha: 1, y: 0, stagger: 0.08, clearProps: 'transform' });
-    grupo('.passados, .vazio, .faq', { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0 });
+    grupo('.vazio, .faq, .passados__cabeca', { autoAlpha: 0, y: 20 }, { autoAlpha: 1, y: 0 });
+    grupo('.marco', { autoAlpha: 0, y: 40, rotate: 1.5 }, { autoAlpha: 1, y: 0, rotate: 0, stagger: 0.08, clearProps: 'transform' });
     grupo('.sobre__texto, .loja__nota, .duvidas__intro, .local__texto > :not(.km):not(.titulo)', { autoAlpha: 0, y: 22 }, { autoAlpha: 1, y: 0, stagger: 0.05 });
     grupo('.local__mapa', { autoAlpha: 0, scale: 0.96 }, { autoAlpha: 1, scale: 1, duration: 0.9 });
     grupo('.formulario', { autoAlpha: 0, y: 32 }, { autoAlpha: 1, y: 0 }, function (lote) {

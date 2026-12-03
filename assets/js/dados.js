@@ -166,14 +166,53 @@
       $('[data-sem-eventos]').hidden = true;
     }
     if (passados.length) {
-      $('[data-passados] ul').innerHTML = passados.map(function (ev) {
-        var d = lx(ev.data_inicio);
-        return '<li><span>' + dois(d.getDate()) + ' ' + MESES_CURTOS[d.getMonth()] + ' ' + d.getFullYear() + '</span> ' + esc(ev.titulo) + '</li>';
-      }).join('');
+      PASSADOS = passados;
+      desenharPassados();
       $('[data-passados]').hidden = false;
     }
     window.BNdados.eventos = proximos;
   }
+
+  // ---------- "Já aconteceu": estrada com um marco por evento ----------
+  var PASSADOS = [];
+  function urlImagem(c, w) {
+    if (!c) return '';
+    return /res\.cloudinary\.com/.test(c) ? c.replace('/image/upload/', '/image/upload/f_auto,q_auto,c_fill,w_' + w + ',h_' + Math.round(w * 0.66) + '/') : c;
+  }
+  function desenharPassados() {
+    var pista = $('[data-estrada-pista]');
+    if (!pista || !PASSADOS.length) return;
+    $('[data-passados-n]').textContent = '· ' + PASSADOS.length + (PASSADOS.length > 1 ? ' saídas' : ' saída');
+    pista.innerHTML = PASSADOS.map(function (ev, i) {
+      var album = ALBUNS[ev.id];
+      var foto = ev.imagem || (album && album.fotos[0].imagem);
+      var ano = lx(ev.data_inicio).getFullYear();
+      return '<li class="marco" style="--i:' + i + '">' +
+        '<div class="marco__foto">' +
+          (foto ? '<img src="' + esc(urlImagem(foto, 600)) + '" alt="' + esc(ev.titulo) + '" loading="lazy" decoding="async">'
+                : '<span class="marco__ano" aria-hidden="true">' + ano + '</span>') +
+          '<span class="marco__carimbo" aria-hidden="true">Realizado</span>' +
+        '</div>' +
+        '<span class="marco__poste" aria-hidden="true"></span>' +
+        '<div class="marco__info">' +
+          '<span class="marco__data">' + diasEvento(ev) + '</span>' +
+          '<h4>' + esc(ev.titulo) + '</h4>' +
+          (ev.local ? '<p class="marco__local">' + esc(ev.local) + '</p>' : '') +
+          '<div class="marco__fundo"><span class="marco__tipo">' + (ev.so_mota ? 'Passeio de mota' : 'Aberto a todos') + '</span>' +
+          (album ? '<button type="button" class="marco__fotos" data-album-de="' + ev.id + '">Ver ' + album.fotos.length + ' foto' + (album.fotos.length > 1 ? 's' : '') + ' <span aria-hidden="true">→</span></button>' : '') +
+          '</div></div></li>';
+    }).join('');
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-album-de]');
+    if (b) { abrirAlbum(ALBUNS[b.getAttribute('data-album-de')], 0); return; }
+    var s = e.target.closest('[data-estrada]');
+    if (s) {
+      var pista = $('[data-estrada-pista]');
+      var passo = (pista.firstElementChild ? pista.firstElementChild.offsetWidth + 20 : 300) * Math.max(1, Math.floor(pista.clientWidth / 320));
+      pista.scrollTo({ left: pista.scrollLeft + Number(s.getAttribute('data-estrada')) * passo, behavior: 'smooth' });
+    }
+  });
 
   // Galeria: um cartão quadrado por evento (capa = primeira foto); ao clicar abre o álbum
   var ALBUNS = {};
@@ -218,6 +257,7 @@
     });
     $('#galeria').hidden = false;
     $('#menu a[href="#galeria"]').hidden = false;
+    desenharPassados();
   }
 
   // ---------- Álbum (visor com várias fotos) ----------

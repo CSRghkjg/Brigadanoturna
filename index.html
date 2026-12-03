@@ -28,7 +28,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=Big+Shoulders+Display:wght@700;800;900&display=swap" rel="stylesheet">
     <link rel="preload" as="image" type="image/webp" href="assets/img/hero-1280.webp" imagesrcset="assets/img/hero-768.webp 768w, assets/img/hero-1280.webp 1280w, assets/img/hero-2048.webp 2048w" imagesizes="100vw" fetchpriority="high">
-    <link rel="stylesheet" href="assets/css/site.css?v=13">
+    <link rel="stylesheet" href="assets/css/site.css?v=14">
     <link rel="preconnect" href="https://xcrhirnolutbzrlpzdwz.supabase.co" crossorigin>
     <script>
         // Prepara as animações de entrada antes de a página aparecer.
@@ -130,9 +130,15 @@
                 <p>Anunciamos primeiro no <a href="https://www.instagram.com/brigadanoturna/" target="_blank" rel="noopener">Instagram</a> e no <a href="https://www.facebook.com/brigada.noturna/" target="_blank" rel="noopener">Facebook</a>.</p>
             </div>
 
-            <div class="passados revela" data-passados hidden>
-                <h3>Já aconteceu</h3>
-                <ul></ul>
+            <div class="passados" data-passados hidden>
+                <div class="passados__cabeca">
+                    <h3>Já aconteceu <span data-passados-n></span></h3>
+                    <div class="passados__setas">
+                        <button type="button" data-estrada="-1" aria-label="Eventos mais recentes">‹</button>
+                        <button type="button" data-estrada="1" aria-label="Eventos mais antigos">›</button>
+                    </div>
+                </div>
+                <ol class="percurso" data-estrada-pista aria-label="Eventos que já aconteceram, do mais recente para o mais antigo"></ol>
             </div>
         </div>
     </section>
@@ -239,8 +245,8 @@
 <script src="assets/vendor/ScrollTrigger.min.js" defer></script>
 <script src="assets/vendor/lenis.min.js" defer></script>
 <script src="assets/js/config.js?v=4" defer></script>
-<script src="assets/js/site.js?v=10" defer></script>
-<script src="assets/js/dados.js?v=7" defer></script>
+<script src="assets/js/site.js?v=11" defer></script>
+<script src="assets/js/dados.js?v=8" defer></script>
 <script>document.querySelector('[data-ano]').textContent = new Date().getFullYear();</script>
 </body>
 </html>
