@@ -234,7 +234,8 @@ window.BNiniciarSite = function () {
             });
             if (invalido) {
                 estado.className = 'formulario__estado erro';
-                estado.textContent = invalido.type === 'email' && invalido.value ? 'Esse email não parece válido.' : 'Preenche o nome, o email e a mensagem.';
+                estado.textContent = invalido.type === 'checkbox' ? 'Para enviar, tens de aceitar os Termos e Condições e a Política de Privacidade.'
+                    : invalido.type === 'email' && invalido.value ? 'Esse email não parece válido.' : 'Preenche o nome, o email e a mensagem.';
                 invalido.focus();
                 if (temGsap) window.gsap.fromTo(invalido, { x: -8 }, { x: 0, duration: 0.5, ease: 'elastic.out(1, 0.3)' });
                 return;
