@@ -626,7 +626,7 @@ async function apagarSelecionadas() {
   } catch (e) { avisar(e.message, true); }
 }
 
-// Painel para adicionar fotos: 1) evento (obrigatório) 2) fotos 3) legenda (opcional)
+// Painel para adicionar fotos: 1) evento (obrigatório) 2) fotos
 async function escolherFotos(eventoId = null) {
   let eventos;
   try { eventos = (await api('eventos')).itens; } catch (e) { avisar(e.message, true); return; }
@@ -652,8 +652,6 @@ async function escolherFotos(eventoId = null) {
         <label class="botao botao--sec escolher-varias">${icone('foto')}<span data-n-fotos>Escolher fotos</span>
           <input type="file" name="fotos" accept="image/jpeg,image/png,image/webp" multiple hidden></label>
         <div class="previas" data-previas></div></div>
-      <div class="campo"><label for="fo-legenda">Legenda <small>(opcional, igual para todas)</small></label>
-        <input id="fo-legenda" name="legenda" maxlength="160" placeholder="Ex.: Paragem no miradouro"></div>
       <p class="erro-form" role="alert"></p>
     </form>`,
     rodape: '<span></span><button class="botao" type="submit" form="f-fotos">Enviar fotos</button>',
@@ -672,7 +670,6 @@ async function escolherFotos(eventoId = null) {
     if (!input.files.length) { erro.textContent = 'Escolhe pelo menos uma foto.'; return; }
     const ficheiros = [...input.files];
     const destino = Number(form.evento_id.value);
-    const legenda = form.legenda.value;
     const botao = $('[form=f-fotos]', folha);
     botao.disabled = true;
     let total = 0;
@@ -681,7 +678,6 @@ async function escolherFotos(eventoId = null) {
       botao.textContent = `A enviar ${Math.min(i + 3, ficheiros.length)} de ${ficheiros.length}…`;
       const fd = new FormData();
       fd.append('evento_id', destino);
-      fd.append('legenda', legenda);
       for (const f of ficheiros.slice(i, i + 3)) fd.append('fotos[]', await reduzirFoto(f));
       try { const r = await api('galeria_adicionar', fd); total += r.adicionadas; erros.push(...r.erros); }
       catch (e) { erros.push(e.message); }
