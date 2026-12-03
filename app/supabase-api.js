@@ -207,7 +207,7 @@ async function api(acao, dados = {}) {
 
     // --- galeria ---
     case 'galeria':
-      return { itens: await sim(sb.from('galeria').select('*, eventos(id, titulo, data_inicio)').order('ordem').order('id', { ascending: false })) };
+      return { itens: await sim(sb.from('galeria').select('*, eventos(id, titulo, data_inicio)').order('ordem').order('id')) };
     case 'galeria_adicionar': {
       const fotos = fd.getAll('fotos[]').filter((f) => f instanceof File && f.size);
       const eventoId = Number(g('evento_id'));
@@ -229,6 +229,12 @@ async function api(acao, dados = {}) {
       const mudanca = { legenda: g('legenda').slice(0, 160) || null };
       if (Number(g('evento_id'))) mudanca.evento_id = Number(g('evento_id'));
       await sim(sb.from('galeria').update(mudanca).eq('id', id));
+      return {};
+    }
+    case 'galeria_capa': { // passa esta foto para primeiro lugar do seu evento
+      const f = await sim(sb.from('galeria').select('evento_id').eq('id', id).single());
+      const [primeira] = await sim(sb.from('galeria').select('ordem').eq('evento_id', f.evento_id).order('ordem').limit(1));
+      await sim(sb.from('galeria').update({ ordem: (primeira ? primeira.ordem : 0) - 1 }).eq('id', id));
       return {};
     }
     case 'galeria_apagar': {

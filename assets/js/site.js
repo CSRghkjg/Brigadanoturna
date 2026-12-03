@@ -19,6 +19,7 @@ window.BNiniciarSite = function () {
 
     // ---------- Scroll suave (Lenis) ----------
     var lenis = null;
+    window.BNlenis = function () { return lenis; };
     var ratoFino = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     if (!reduzir && ratoFino && window.Lenis) {
         lenis = new window.Lenis({ lerp: 0.14, wheelMultiplier: 1.05 });
@@ -333,7 +334,7 @@ window.BNiniciarSite = function () {
     grupo('.evento', { autoAlpha: 0, x: 48 }, { autoAlpha: 1, x: 0, stagger: 0.09 }, function (lote) {
         gsap.from(lote.map(function (e) { return $('.evento__dia', e); }), { scale: 0.6, transformOrigin: '0% 100%', duration: 0.8, ease: 'back.out(1.8)', stagger: 0.09, delay: 0.08 });
     });
-    grupo('.galeria li', { autoAlpha: 0, clipPath: 'inset(8% 8% 8% 8% round 10px)' }, { autoAlpha: 1, clipPath: 'inset(0% 0% 0% 0% round 10px)', duration: 0.9, stagger: 0.07 }, function (lote) {
+    grupo('.albuns li', { autoAlpha: 0, clipPath: 'inset(8% 8% 8% 8% round 14px)' }, { autoAlpha: 1, clipPath: 'inset(0% 0% 0% 0% round 14px)', duration: 0.9, stagger: 0.07 }, function (lote) {
         gsap.fromTo(lote.map(function (li) { return $('img', li); }), { scale: 1.15 }, { scale: 1, duration: 1.1, ease: 'expo.out', stagger: 0.07, clearProps: 'transform' });
     });
     grupo('.produto', { autoAlpha: 0, y: 44 }, { autoAlpha: 1, y: 0, stagger: 0.08, clearProps: 'transform' });

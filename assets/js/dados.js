@@ -155,50 +155,106 @@
     window.BNdados.eventos = proximos;
   }
 
-  // Galeria: cada foto pertence a um evento; mais recentes primeiro, com filtro por evento
+  // Galeria: um cartão quadrado por evento (capa = primeira foto); ao clicar abre o álbum
+  var ALBUNS = {};
+  function resumo(t, n) {
+    t = String(t || '').replace(/\s+/g, ' ').trim();
+    if (t.length <= n) return t;
+    return t.slice(0, n).replace(/[\s,.;:!?-]+\S*$/, '') + '…';
+  }
   function desenharGaleria(fotos) {
+    fotos = (fotos || []).filter(function (f) { return f.eventos; });
     if (!fotos.length) return;
-    fotos = fotos.filter(function (f) { return f.eventos; });
-    fotos.sort(function (a, b) { return new Date(b.eventos.data_inicio) - new Date(a.eventos.data_inicio) || b.id - a.id; });
-    fotos = fotos.slice(0, 36);
-    if (!fotos.length) return;
-    var eventos = [];
-    fotos.forEach(function (f) { if (eventos.indexOf(f.eventos) < 0 && !eventos.some(function (e) { return e.id === f.eventos.id; })) eventos.push(f.eventos); });
-    var lista = $('[data-galeria]');
-    lista.className = 'galeria galeria--' + Math.min(fotos.length, 5);
-    lista.innerHTML = fotos.map(function (f, i) {
-      var nome = f.eventos.titulo;
-      var texto = f.legenda ? f.legenda + ' · ' + nome : nome;
-      return '<li class="revela" style="--i:' + (i % 4) + '" data-evento="' + f.eventos.id + '"><button type="button" class="galeria__foto" data-foto="' + esc(window.BNnuvem(f.imagem)) + '" data-legenda="' + esc(texto) + '">' +
-        imgGaleria(f.imagem, texto) +
-        '<span class="galeria__legenda">' + (f.legenda ? esc(f.legenda) + ' <small>' + esc(nome) + '</small>' : esc(nome)) + '</span></button></li>';
+    var lista = [];
+    fotos.forEach(function (f) {
+      var id = f.eventos.id;
+      if (!ALBUNS[id]) { ALBUNS[id] = { ev: f.eventos, fotos: [] }; lista.push(ALBUNS[id]); }
+      ALBUNS[id].fotos.push(f);
+    });
+    lista.sort(function (a, b) { return new Date(b.ev.data_inicio) - new Date(a.ev.data_inicio); });
+    var ul = $('[data-galeria]');
+    ul.className = 'albuns';
+    ul.innerHTML = lista.map(function (a, i) {
+      var d = lx(a.ev.data_inicio), capa = a.fotos[0], n = a.fotos.length;
+      var desc = resumo(a.ev.descricao, 110);
+      return '<li class="revela" style="--i:' + (i % 3) + '"><button type="button" class="album" data-album="' + a.ev.id + '" aria-label="Ver as ' + n + ' fotos de ' + esc(a.ev.titulo) + '">' +
+        imgGaleria(capa.imagem, '') +
+        '<span class="album__n">' + n + ' foto' + (n > 1 ? 's' : '') + '</span>' +
+        '<span class="album__info"><small>' + MESES_CURTOS[d.getMonth()] + ' ' + d.getFullYear() + '</small>' +
+        '<strong>' + esc(a.ev.titulo) + '</strong>' + (desc ? '<span>' + esc(desc) + '</span>' : '') + '</span></button></li>';
     }).join('');
-    if (eventos.length > 1) {
-      var filtros = document.createElement('div');
-      filtros.className = 'galeria-filtros';
-      filtros.setAttribute('role', 'group');
-      filtros.setAttribute('aria-label', 'Filtrar fotos por evento');
-      filtros.innerHTML = '<button type="button" aria-pressed="true" data-filtro="">Todas</button>' + eventos.map(function (e) {
-        return '<button type="button" aria-pressed="false" data-filtro="' + e.id + '">' + esc(e.titulo) + '</button>';
-      }).join('');
-      lista.parentNode.insertBefore(filtros, lista);
-      filtros.addEventListener('click', function (ev) {
-        var b = ev.target.closest('[data-filtro]');
-        if (!b) return;
-        var id = b.getAttribute('data-filtro');
-        [].forEach.call(filtros.children, function (x) { x.setAttribute('aria-pressed', String(x === b)); });
-        var n = 0;
-        [].forEach.call(lista.children, function (li) {
-          var mostra = !id || li.getAttribute('data-evento') === id;
-          li.hidden = !mostra;
-          if (mostra) { n++; li.style.opacity = 1; li.style.transform = 'none'; }
-        });
-        lista.className = 'galeria galeria--' + Math.min(n, 5);
-        if (window.ScrollTrigger) window.ScrollTrigger.refresh();
-      });
-    }
+    ul.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-album]');
+      if (b) abrirAlbum(ALBUNS[b.getAttribute('data-album')], 0);
+    });
     $('#galeria').hidden = false;
     $('#menu a[href="#galeria"]').hidden = false;
+  }
+
+  // ---------- Álbum (visor com várias fotos) ----------
+  var visorAlbum = null;
+  function abrirAlbum(album, inicio) {
+    if (!album) return;
+    var lenis = window.BNlenis && window.BNlenis();
+    if (!visorAlbum) {
+      visorAlbum = document.createElement('dialog');
+      visorAlbum.className = 'album-visor';
+      visorAlbum.innerHTML =
+        '<div class="album-visor__topo"><div><strong data-a-titulo></strong><span data-a-contador></span></div>' +
+        '<button type="button" class="album-visor__fechar" data-a-fechar aria-label="Fechar">×</button></div>' +
+        '<div class="album-visor__palco">' +
+        '<button type="button" class="album-visor__seta album-visor__seta--ant" data-a-ant aria-label="Foto anterior">‹</button>' +
+        '<img alt="" data-a-img>' +
+        '<button type="button" class="album-visor__seta album-visor__seta--seg" data-a-seg aria-label="Foto seguinte">›</button></div>' +
+        '<p class="album-visor__legenda" data-a-legenda></p>' +
+        '<div class="album-visor__minis" data-a-minis></div>';
+      document.body.appendChild(visorAlbum);
+      visorAlbum.addEventListener('close', function () { var l = window.BNlenis && window.BNlenis(); if (l) l.start(); document.documentElement.classList.remove('com-visor'); });
+      visorAlbum.addEventListener('click', function (e) {
+        if (e.target === visorAlbum || e.target.closest('[data-a-fechar]')) visorAlbum.close();
+        else if (e.target.closest('[data-a-ant]')) mostrar(visorAlbum._i - 1);
+        else if (e.target.closest('[data-a-seg]')) mostrar(visorAlbum._i + 1);
+        else if (e.target.closest('[data-a-mini]')) mostrar(+e.target.closest('[data-a-mini]').getAttribute('data-a-mini'));
+      });
+      visorAlbum.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowLeft') mostrar(visorAlbum._i - 1);
+        if (e.key === 'ArrowRight') mostrar(visorAlbum._i + 1);
+      });
+      // deslizar o dedo para mudar de foto
+      var x0 = null;
+      visorAlbum.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+      visorAlbum.addEventListener('touchend', function (e) {
+        if (x0 == null) return;
+        var dx = e.changedTouches[0].clientX - x0; x0 = null;
+        if (Math.abs(dx) > 45) mostrar(visorAlbum._i + (dx < 0 ? 1 : -1));
+      });
+    }
+    function mostrar(i) {
+      var fs = visorAlbum._album.fotos, n = fs.length;
+      i = (i + n) % n;
+      visorAlbum._i = i;
+      var f = fs[i], img = $('[data-a-img]', visorAlbum);
+      img.classList.remove('entrar'); void img.offsetWidth; img.classList.add('entrar');
+      img.src = window.BNnuvem(f.imagem);
+      img.alt = f.legenda || 'Foto de ' + visorAlbum._album.ev.titulo;
+      $('[data-a-legenda]', visorAlbum).textContent = f.legenda || '';
+      $('[data-a-contador]', visorAlbum).textContent = n > 1 ? (i + 1) + ' / ' + n : '';
+      [].forEach.call($('[data-a-minis]', visorAlbum).children, function (m, k) { m.setAttribute('aria-current', String(k === i)); if (k === i && m.scrollIntoView) m.scrollIntoView({ block: 'nearest', inline: 'center' }); });
+      // pré-carregar a seguinte
+      if (n > 1) { var pre = new Image(); pre.src = window.BNnuvem(fs[(i + 1) % n].imagem); }
+    }
+    visorAlbum._album = album;
+    $('[data-a-titulo]', visorAlbum).textContent = album.ev.titulo;
+    var varias = album.fotos.length > 1;
+    visorAlbum.classList.toggle('album-visor--uma', !varias);
+    $('[data-a-minis]', visorAlbum).innerHTML = varias ? album.fotos.map(function (f, k) {
+      var src = /res\.cloudinary\.com/.test(f.imagem) ? f.imagem.replace('/image/upload/', '/image/upload/f_auto,q_auto,c_fill,w_160,h_160/') : f.imagem;
+      return '<button type="button" data-a-mini="' + k + '" aria-label="Foto ' + (k + 1) + '"><img src="' + esc(src) + '" alt="" loading="lazy"></button>';
+    }).join('') : '';
+    if (typeof visorAlbum.showModal === 'function') visorAlbum.showModal(); else visorAlbum.setAttribute('open', '');
+    document.documentElement.classList.add('com-visor');
+    if (lenis) lenis.stop();
+    mostrar(inicio || 0);
   }
 
   function desenharLoja(produtos) {
@@ -277,7 +333,7 @@
   function arrancar() {
     var pedidos = [
       api('eventos?select=id,titulo,data_inicio,data_fim,local,descricao,so_mota,imagem&visivel=eq.true&order=data_inicio.desc&limit=60').then(desenharEventos),
-      api('galeria?select=id,imagem,legenda,eventos(id,titulo,data_inicio)&order=id.desc&limit=200').then(desenharGaleria),
+      api('galeria?select=id,imagem,legenda,ordem,eventos(id,titulo,data_inicio,descricao)&order=ordem.asc,id.asc&limit=500').then(desenharGaleria),
       api('produtos?select=nome,descricao,preco,imagem,imagem_verso&visivel=eq.true&order=ordem.asc,id.asc').then(desenharLoja),
       api('rpc/perguntas_frequentes', { metodo: 'POST', corpo: '{}' }).then(desenharPerguntas),
     ].map(function (p) { return p.catch(function (e) { if (window.console) console.warn('Supabase:', e.message); }); });

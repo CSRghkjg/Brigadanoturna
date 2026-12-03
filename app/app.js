@@ -543,11 +543,12 @@ async function verGaleria() {
           <h2 class="subtitulo">${esc(rotuloEvento(g.ev))} <span>· ${g.fotos.length} foto${g.fotos.length > 1 ? 's' : ''}</span></h2>
           <button class="botao botao--sec botao--pequeno" data-adicionar-a="${g.ev.id}">${icone('mais')}Adicionar</button>
         </div>
-        <div class="grelha-fotos">${g.fotos.map((f) => `
-          <button class="foto" data-foto-id="${f.id}" aria-label="${esc(f.legenda || 'Foto de ' + g.ev.titulo)}">
-            <img src="${esc(urlFoto(f.imagem))}" alt="" loading="lazy">${f.legenda ? `<span>${esc(f.legenda)}</span>` : ''}</button>`).join('')}</div>
+        <div class="grelha-fotos">${g.fotos.map((f, k) => `
+          <button class="foto" data-foto-id="${f.id}" aria-label="${esc(f.legenda || 'Foto de ' + g.ev.titulo)}${k === 0 ? ' (capa)' : ''}">
+            <img src="${esc(urlFoto(f.imagem))}" alt="" loading="lazy">${k === 0 ? '<em class="foto__capa">Capa</em>' : ''}${f.legenda ? `<span>${esc(f.legenda)}</span>` : ''}</button>`).join('')}</div>
       </div>`).join('');
-    $$('[data-foto-id]', cont).forEach((b) => b.addEventListener('click', () => editarFoto(itens.find((f) => f.id == b.dataset.fotoId))));
+    const capas = new Set(lista.map((g) => g.fotos[0].id));
+    $$('[data-foto-id]', cont).forEach((b) => b.addEventListener('click', () => editarFoto(itens.find((f) => f.id == b.dataset.fotoId), capas.has(Number(b.dataset.fotoId)))));
     $$('[data-adicionar-a]', cont).forEach((b) => b.addEventListener('click', () => escolherFotos(Number(b.dataset.adicionarA))));
   } catch (e) { erroLista(cont, e); }
 }
@@ -619,7 +620,7 @@ async function escolherFotos(eventoId = null) {
   });
 }
 
-async function editarFoto(f) {
+async function editarFoto(f, eCapa = false) {
   let eventos = [];
   try { eventos = (await api('eventos')).itens; } catch { /* mantém só o atual */ }
   const folha = abrirFolha({
@@ -632,6 +633,7 @@ async function editarFoto(f) {
           </select></div>
         <div class="campo"><label for="legenda">Legenda <small>(opcional)</small></label>
           <input id="legenda" name="legenda" maxlength="160" value="${esc(f.legenda)}" placeholder="Ex.: Paragem no miradouro"></div>
+        ${eCapa ? '<p class="etiqueta etiqueta--verde">Esta é a capa do álbum no site.</p>' : '<button type="button" class="botao botao--sec" data-capa>Usar como capa do álbum</button>'}
       </form>`,
     rodape: `<button class="botao botao--perigo" data-apagar>Apagar foto</button><button class="botao" type="submit" form="f-foto">Guardar</button>`,
   });
@@ -641,6 +643,10 @@ async function editarFoto(f) {
       await api('galeria_legenda', { id: f.id, legenda: e.target.legenda.value, evento_id: e.target.evento_id.value });
       folha.close(); avisar('Foto atualizada.'); verGaleria();
     } catch (x) { avisar(x.message, true); }
+  });
+  const capa = $('[data-capa]', folha);
+  if (capa) capa.addEventListener('click', async () => {
+    try { await api('galeria_capa', { id: f.id }); folha.close(); avisar('Agora é a capa do álbum.'); verGaleria(); } catch (x) { avisar(x.message, true); }
   });
   $('[data-apagar]', folha).addEventListener('click', async () => {
     if (!confirmar('Apagar esta foto do site?')) return;

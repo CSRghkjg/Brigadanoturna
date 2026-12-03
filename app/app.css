@@ -233,3 +233,7 @@ svg.i--pequeno { width: 16px; height: 16px; vertical-align: -3px; }
 .previas:empty { display: none; }
 .previas img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
 .campo select { width: 100%; }
+
+/* Capa do álbum */
+.foto { position: relative; }
+.foto__capa { position: absolute; top: 6px; left: 6px; padding: 3px 8px; border-radius: 999px; background: var(--vermelho, #d01a42); color: #fff; font: 700 .68rem/1.2 inherit; font-style: normal; letter-spacing: .06em; text-transform: uppercase; }
