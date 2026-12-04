@@ -213,12 +213,9 @@ async function api(acao, dados = {}) {
       const inicio = lisboaParaISO(g('data'), g('hora'));
       const fim = g('data_fim') ? lisboaParaISO(g('data_fim'), g('hora_fim') || '23:59') : null;
       if (fim && fim < inicio) throw new Error('O fim não pode ser antes do início.');
-      let atual = null;
-      if (id) atual = await sim(sb.from('eventos').select('imagem').eq('id', id).single());
       const linha = {
         titulo: g('titulo').slice(0, 120), data_inicio: inicio, data_fim: fim, local: g('local').slice(0, 160),
         descricao: g('descricao') || null, visivel: g('visivel') === '1', so_mota: g('so_mota') === '1',
-        imagem: await fotoDoFormulario(fd, 'imagem', atual?.imagem, 'eventos'),
       };
       await sim(id ? sb.from('eventos').update(linha).eq('id', id) : sb.from('eventos').insert(linha));
       return {};

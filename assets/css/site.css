@@ -206,7 +206,7 @@ p { margin: 0; }
 /* Eventos */
 .agenda { list-style: none; padding: 0; margin: 48px 0 0; display: grid; gap: 14px; }
 .evento {
-    display: grid; grid-template-columns: 150px 1fr auto; gap: clamp(20px, 3vw, 40px); align-items: start;
+    display: grid; grid-template-columns: 150px 1fr; gap: clamp(20px, 3vw, 40px); align-items: start;
     padding: clamp(22px, 3vw, 34px); border: 1px solid var(--linha); border-radius: var(--raio);
     background: var(--asfalto); transition: border-color .25s;
 }
@@ -226,7 +226,6 @@ p { margin: 0; }
 .evento__quando { color: var(--texto); font-weight: 500; }
 .evento__desc { color: var(--texto-2); max-width: 60ch; }
 .evento__acoes { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 6px; }
-.evento__img { width: 180px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; }
 .ligacao { display: inline-flex; align-items: center; gap: 8px; color: var(--texto-2); font-size: .95rem; text-decoration: none; padding: 6px 0; transition: color .2s; }
 .ligacao:hover { color: var(--texto); }
 .ligacao svg, .rodape__links svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
@@ -485,7 +484,6 @@ html.com-visor { overflow: hidden; }
 @media (max-width: 1040px) {
     .produtos { grid-template-columns: repeat(2, 1fr); }
     .evento { grid-template-columns: 120px 1fr; }
-    .evento--cartaz { grid-template-columns: 120px 1fr 170px; }
     .galeria { grid-template-columns: repeat(3, 1fr); }
 }
 
@@ -557,7 +555,6 @@ html.com-visor { overflow: hidden; }
     .local__mapa { height: 0; padding-top: 75%; }
     .local__mapa > * { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); }
     .local__mapa > .mapa__fundo, .local__mapa > picture, .local__mapa > iframe { top: 0; left: 0; transform: none; width: 100%; height: 100%; }
-    .evento__img { height: 135px; }
 }
 
 .so-leitor { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -664,30 +661,3 @@ html.com-visor { overflow: hidden; }
     .chip__dia { font-size: 1.7rem; }
 }
 @media (prefers-reduced-motion: reduce) { .agenda--carrossel > .evento, .agenda__progresso i, .agenda__rota button { transition: none; } }
-
-/* ---------- Cartaz do evento ---------- */
-.evento--cartaz { position: relative; isolation: isolate; overflow: hidden; }
-/* brilho de fundo com as cores do cartaz */
-.evento--cartaz::before { content: ""; position: absolute; z-index: -1; right: -10%; top: -30%; width: 60%; height: 160%; background: var(--cartaz) center / cover no-repeat; filter: blur(60px) saturate(1.4); opacity: .22; pointer-events: none; }
-.evento__cartaz { position: relative; display: block; width: 220px; padding: 8px 8px 30px; margin: 4px 6px 6px 0; border: 0; border-radius: 4px; background: #f3f0ea; cursor: zoom-in;
-    transform: rotate(2.5deg); box-shadow: 0 18px 40px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.4); transition: transform .5s var(--curva), box-shadow .5s; }
-.evento__cartaz:hover, .evento__cartaz:focus-visible { transform: rotate(0deg) scale(1.04); box-shadow: 0 26px 60px rgba(0,0,0,.6), 0 0 0 2px var(--vermelho); outline: none; }
-.evento__cartaz .evento__img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; object-position: top; border-radius: 2px; }
-.cartaz__fita { position: absolute; z-index: 2; top: -11px; left: 50%; width: 84px; height: 24px; margin-left: -42px; background: rgba(208,26,66,.8); transform: rotate(-4deg); box-shadow: 0 2px 6px rgba(0,0,0,.3); }
-.cartaz__ver { position: absolute; left: 0; right: 0; bottom: 6px; display: flex; align-items: center; justify-content: center; gap: 6px; color: #2a2a2e; font: 700 .72rem/1 var(--fonte); letter-spacing: .12em; text-transform: uppercase; }
-.cartaz__ver svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.agenda--carrossel > .evento:not(.ativo) .evento__cartaz { pointer-events: none; }
-/* visor: o cartaz inteiro, sem cortes */
-.visor--cartaz img { max-height: 86vh; max-width: 92vw; object-fit: contain; border-radius: 6px; box-shadow: 0 30px 80px rgba(0,0,0,.6); }
-@media (max-width: 1040px) {
-    .evento__cartaz { width: 160px; padding: 6px 6px 26px; }
-}
-@media (max-width: 600px) {
-    .evento--cartaz { grid-template-columns: 1fr; }
-    .evento__cartaz { order: -1; width: 100%; margin: 6px 0 4px; padding: 0; background: none; transform: none; box-shadow: none; border-radius: 12px; overflow: hidden; }
-    .evento__cartaz:hover, .evento__cartaz:focus-visible { transform: none; }
-    .evento__cartaz .evento__img { aspect-ratio: 3 / 4; border-radius: 12px; }
-    .cartaz__fita { display: none; }
-    .cartaz__ver { left: auto; right: 10px; bottom: 10px; padding: 8px 12px; border-radius: 999px; background: rgba(12,12,13,.8); backdrop-filter: blur(6px); color: #f3f0ea; }
-}
-@media (prefers-reduced-motion: reduce) { .evento__cartaz { transition: none; } }
