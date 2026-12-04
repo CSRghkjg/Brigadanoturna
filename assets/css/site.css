@@ -622,3 +622,45 @@ html.com-visor { overflow: hidden; }
 .calendario-menu a:hover, .calendario-menu a:focus-visible { background: rgba(243,240,234,.08); outline: none; }
 @keyframes calMenu { from { opacity: 0; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .calendario-menu { animation: none; } }
+
+/* ---------- Próximos eventos: contagem e carrossel ---------- */
+.evento__falta { font-size: .72rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--texto); padding: 4px 10px; border-radius: 999px; border: 1px solid var(--linha-forte); font-variant-numeric: tabular-nums; }
+
+.agenda__topo { margin-top: 40px; display: grid; gap: 18px; }
+.agenda__topo[hidden] { display: none; }
+/* a "rota": as datas ligadas por uma estrada tracejada */
+.agenda__rota { position: relative; list-style: none; margin: 0 calc(-1 * var(--margem)); padding: 6px var(--margem) 10px; display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; scroll-behavior: smooth; }
+.agenda__rota::-webkit-scrollbar { display: none; }
+.agenda__rota li { position: relative; flex: none; }
+.agenda__rota li + li::before { content: ""; position: absolute; right: 100%; top: 50%; width: 10px; border-top: 2px dashed rgba(243,240,234,.25); }
+.agenda__rota button { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; min-width: 170px; max-width: 240px; padding: 10px 16px 10px 12px; border-radius: 14px;
+    border: 1px solid var(--linha); background: var(--asfalto); color: var(--texto-2); text-align: left; cursor: pointer; transition: border-color .25s, background .25s, color .25s, transform .3s var(--curva); }
+.agenda__rota button:hover { border-color: var(--linha-forte); color: var(--texto); transform: translateY(-2px); }
+.agenda__rota button.ativo { border-color: var(--vermelho); background: linear-gradient(120deg, rgba(208,26,66,.22), rgba(208,26,66,.06)); color: var(--texto); }
+.chip__dia { grid-row: 1 / 3; font: 900 2rem/.9 var(--fonte-titulo); color: inherit; }
+.agenda__rota button.ativo .chip__dia { color: var(--vermelho); }
+.chip__mes { font-size: .7rem; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--texto-3); }
+.chip__titulo { font-size: .85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agenda__rota button:focus-visible, .agenda__controlo button:focus-visible, .agenda--carrossel:focus-visible { outline: 2px solid var(--vermelho); outline-offset: 3px; }
+
+.agenda__controlo { display: flex; align-items: center; gap: 14px; }
+.agenda__conta { font: 800 1.1rem/1 var(--fonte-titulo); letter-spacing: .06em; color: var(--texto-3); font-variant-numeric: tabular-nums; }
+.agenda__conta b { color: var(--texto); font-weight: 900; }
+.agenda__progresso { flex: 1; height: 3px; border-radius: 3px; background: var(--linha); overflow: hidden; }
+.agenda__progresso i { display: block; height: 100%; background: var(--vermelho); transform-origin: 0 50%; transform: scaleX(0); transition: transform .5s var(--curva); }
+.agenda__controlo button { width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--linha-forte); background: transparent; color: var(--texto); font-size: 1.6rem; line-height: 1; cursor: pointer; transition: background .2s, border-color .2s, opacity .2s; }
+.agenda__controlo button:hover:not(:disabled) { background: var(--vermelho); border-color: var(--vermelho); }
+.agenda__controlo button:disabled { opacity: .3; cursor: default; }
+
+.agenda--carrossel { margin-top: 20px; display: grid; grid-auto-flow: column; grid-auto-columns: calc(100% - 140px); gap: 18px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 6px; }
+.agenda--carrossel::-webkit-scrollbar { display: none; }
+.agenda--carrossel > .evento { scroll-snap-align: start; scroll-snap-stop: always; transition: border-color .25s, filter .5s, scale .5s var(--curva); }
+.agenda--carrossel > .evento:not(.ativo) { filter: brightness(.45) saturate(.5); scale: .95; cursor: pointer; }
+.agenda--carrossel > .evento.ativo { border-color: rgba(208, 26, 66, .55); background: linear-gradient(120deg, rgba(208,26,66,.1), transparent 55%), var(--asfalto); }
+.agenda--carrossel > .evento:not(.ativo) .evento__dia { color: var(--texto-3); }
+@media (max-width: 899px) {
+    .agenda--carrossel { grid-auto-columns: calc(100% - 36px); gap: 12px; }
+    .agenda__rota button { min-width: 150px; }
+    .chip__dia { font-size: 1.7rem; }
+}
+@media (prefers-reduced-motion: reduce) { .agenda--carrossel > .evento, .agenda__progresso i, .agenda__rota button { transition: none; } }

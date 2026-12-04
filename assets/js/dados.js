@@ -99,6 +99,86 @@
       });
   }
 
+  // "Faltam 23 dias", "É amanhã", "É hoje", "A decorrer" (dias de calendário em Lisboa)
+  function faltam(ev) {
+    var agora = Date.now();
+    var ini = new Date(ev.data_inicio).getTime(), fim = new Date(ev.data_fim || ev.data_inicio).getTime();
+    if (agora >= ini && agora <= Math.max(fim, ini + 6 * 3600e3)) return 'A decorrer';
+    var a = lx(agora), b = lx(ini);
+    var dias = Math.round((Date.UTC(b.getFullYear(), b.getMonth(), b.getDate()) - Date.UTC(a.getFullYear(), a.getMonth(), a.getDate())) / 864e5);
+    return dias <= 0 ? 'É hoje' : dias === 1 ? 'É amanhã' : 'Faltam ' + dias + ' dias';
+  }
+
+  // ---------- Vários eventos: carrossel com a "rota" das datas por cima ----------
+  function montarCarrossel(agenda, proximos) {
+    var topo = $('[data-agenda-topo]');
+    if (proximos.length < 2) { agenda.classList.remove('agenda--carrossel'); if (topo) topo.hidden = true; return; }
+    agenda.classList.add('agenda--carrossel');
+    agenda.setAttribute('tabindex', '0');
+    agenda.setAttribute('aria-roledescription', 'carrossel');
+    agenda.setAttribute('aria-label', 'Próximos eventos: ' + proximos.length + '. Usa as setas para mudar.');
+    if (!topo) {
+      topo = document.createElement('div');
+      topo.className = 'agenda__topo';
+      topo.setAttribute('data-agenda-topo', '');
+      agenda.parentNode.insertBefore(topo, agenda);
+    }
+    topo.hidden = false;
+    topo.innerHTML =
+      '<ol class="agenda__rota" aria-label="Escolhe o evento">' + proximos.map(function (ev, i) {
+        var d = lx(ev.data_inicio);
+        return '<li><button type="button" data-agenda-chip="' + i + '" aria-label="' + esc(ev.titulo) + ', ' + d.getDate() + ' ' + MESES[d.getMonth()] + '">' +
+          '<span class="chip__dia">' + dois(d.getDate()) + '</span><span class="chip__mes">' + MESES_CURTOS[d.getMonth()] + '</span>' +
+          '<span class="chip__titulo">' + esc(ev.titulo) + '</span></button></li>';
+      }).join('') + '</ol>' +
+      '<div class="agenda__controlo">' +
+        '<span class="agenda__conta" aria-live="polite"><b data-agenda-n>01</b> / ' + dois(proximos.length) + '</span>' +
+        '<span class="agenda__progresso" aria-hidden="true"><i data-agenda-barra></i></span>' +
+        '<button type="button" data-agenda-ir="-1" aria-label="Evento anterior">‹</button>' +
+        '<button type="button" data-agenda-ir="1" aria-label="Evento seguinte">›</button>' +
+      '</div>';
+
+    var slides = agenda.children, n = slides.length, atual = -1;
+    function passo() { return slides.length > 1 ? slides[1].offsetLeft - slides[0].offsetLeft : agenda.clientWidth; }
+    function ir(i) {
+      i = Math.max(0, Math.min(n - 1, i));
+      agenda.scrollTo({ left: i * passo(), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      marcar(i);
+    }
+    function marcar(i) {
+      if (i === atual) return;
+      atual = i;
+      Array.prototype.forEach.call(slides, function (s, k) { s.classList.toggle('ativo', k === i); });
+      topo.querySelectorAll('[data-agenda-chip]').forEach(function (b, k) {
+        b.classList.toggle('ativo', k === i); b.setAttribute('aria-current', k === i ? 'true' : 'false');
+        if (k === i) { var rota = b.closest('.agenda__rota'); rota.scrollTo({ left: b.parentNode.offsetLeft - rota.clientWidth / 2 + b.parentNode.offsetWidth / 2, behavior: 'smooth' }); }
+      });
+      topo.querySelector('[data-agenda-n]').textContent = dois(i + 1);
+      topo.querySelector('[data-agenda-barra]').style.transform = 'scaleX(' + ((i + 1) / n) + ')';
+      topo.querySelector('[data-agenda-ir="-1"]').disabled = i === 0;
+      topo.querySelector('[data-agenda-ir="1"]').disabled = i === n - 1;
+    }
+    topo.addEventListener('click', function (e) {
+      var c = e.target.closest('[data-agenda-chip]'); if (c) { ir(+c.getAttribute('data-agenda-chip')); return; }
+      var b = e.target.closest('[data-agenda-ir]'); if (b) ir(atual + Number(b.getAttribute('data-agenda-ir')));
+    });
+    // clicar no cartão que espreita ao lado leva até ele
+    agenda.addEventListener('click', function (e) {
+      var li = e.target.closest('.evento');
+      if (li && !li.classList.contains('ativo')) { e.preventDefault(); e.stopPropagation(); ir(Array.prototype.indexOf.call(slides, li)); }
+    }, true);
+    var pedido = 0;
+    agenda.addEventListener('scroll', function () {
+      cancelAnimationFrame(pedido);
+      pedido = requestAnimationFrame(function () { marcar(Math.round(agenda.scrollLeft / passo())); });
+    }, { passive: true });
+    agenda.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight') { e.preventDefault(); ir(atual + 1); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); ir(atual - 1); }
+    });
+    marcar(0);
+  }
+
   // ---------- Pôr os dados na página ----------
   function desenharEventos(eventos) {
     var limite = Date.now() - 6 * 3600e3;
@@ -149,6 +229,7 @@
           '<span class="evento__mes">' + MESES_CURTOS[d.getMonth()] + ' ' + d.getFullYear() + '</span></div>' +
           '<div class="evento__corpo"><div class="evento__selos">' +
           (i === 0 ? '<span class="evento__selo">A seguir</span>' : '') +
+          '<span class="evento__falta">' + faltam(ev) + '</span>' +
           (ev.so_mota
             ? '<span class="selo-acesso selo-acesso--mota" title="Passeio: só participa quem vem de mota">Só de mota</span>'
             : '<span class="selo-acesso" title="Qualquer pessoa pode participar, com ou sem mota">Aberto a todos</span>') +
@@ -163,6 +244,7 @@
           '</li>';
       }).join('');
       agenda.hidden = false;
+      montarCarrossel(agenda, proximos);
       $('[data-sem-eventos]').hidden = true;
     }
     if (passados.length) {
