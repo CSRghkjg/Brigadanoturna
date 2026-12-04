@@ -486,7 +486,7 @@ function editarEvento(ev = null) {
         </div></details>
       <div class="opcao"><div><span>Passeio (só de mota)</span><small>Liga se só pode participar quem vem de mota. Desligado: aberto a todos, como a concentração e os convívios.</small></div>
         <label class="interruptor"><input type="checkbox" name="so_mota" value="1" ${ev?.so_mota == 1 ? 'checked' : ''} aria-label="Passeio: só participa quem vem de mota"><span></span></label></div>
-      ${campoFoto('imagem', 'Cartaz ou foto (opcional)', ev?.imagem)}
+      ${campoFoto('imagem', 'Cartaz do evento (opcional)', ev?.imagem, 'Aparece no cartão do evento no site, como um cartaz afixado. Quem visita pode tocar para o ver em grande. De preferência na vertical.')}
       <div class="opcao"><div><span>Visível no site</span><small>Desliga para preparar o evento sem o mostrar.</small></div>
         <label class="interruptor"><input type="checkbox" name="visivel" value="1" ${!ev || ev.visivel == 1 ? 'checked' : ''} aria-label="Visível no site"><span></span></label></div>
       <p class="erro-form" role="alert"></p>

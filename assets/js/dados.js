@@ -224,7 +224,9 @@
     if (proximos.length) {
       agenda.innerHTML = proximos.map(function (ev, i) {
         var d = lx(ev.data_inicio);
-        return '<li class="evento revela' + (i === 0 ? ' evento--proximo' : '') + '">' +
+        var cartazPeq = ev.imagem ? (RE_NUVEM.test(ev.imagem) ? nuvem(ev.imagem, 400) : ev.imagem) : '';
+        return '<li class="evento revela' + (i === 0 ? ' evento--proximo' : '') + (ev.imagem ? ' evento--cartaz' : '') + '"' +
+          (cartazPeq ? ' style="--cartaz:url(\'' + esc(cartazPeq) + '\')"' : '') + '>' +
           '<div class="evento__data" aria-hidden="true"><span class="evento__dia">' + dois(d.getDate()) + '</span>' +
           '<span class="evento__mes">' + MESES_CURTOS[d.getMonth()] + ' ' + d.getFullYear() + '</span></div>' +
           '<div class="evento__corpo"><div class="evento__selos">' +
@@ -240,7 +242,10 @@
           '<a class="ligacao" href="' + linkMapa(ev.local) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>' + esc(ev.local) + '</a>' +
           '<a class="ligacao" href="#eventos" data-calendario="' + ev.id + '" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Guardar no calendário</a>' +
           '</div></div>' +
-          (ev.imagem ? (RE_NUVEM.test(ev.imagem) ? imgNuvem(ev.imagem, '', '(max-width: 700px) 100vw, 600px', ' class="evento__img"') : '<img class="evento__img" src="' + esc(ev.imagem) + '" alt="" loading="lazy">') : '') +
+          (ev.imagem ? '<button type="button" class="evento__cartaz" data-cartaz="' + esc(window.BNnuvem(ev.imagem)) + '" data-cartaz-titulo="' + esc(ev.titulo) + '" aria-label="Ver o cartaz de ' + esc(ev.titulo) + ' em grande">' +
+            '<span class="cartaz__fita" aria-hidden="true"></span>' +
+            (RE_NUVEM.test(ev.imagem) ? imgNuvem(ev.imagem, 'Cartaz: ' + ev.titulo, '(max-width: 600px) 92vw, 240px', ' class="evento__img"') : '<img class="evento__img" src="' + esc(ev.imagem) + '" alt="Cartaz: ' + esc(ev.titulo) + '" loading="lazy">') +
+            '<span class="cartaz__ver" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg>Ver cartaz</span></button>' : '') +
           '</li>';
       }).join('');
       agenda.hidden = false;
@@ -460,6 +465,22 @@
     }).join('');
     $('[data-faq]').hidden = false;
   }
+
+  // ---------- Cartaz do evento em grande ----------
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-cartaz]');
+    if (!b) return;
+    var visor = $('[data-visor]');
+    if (!visor || typeof visor.showModal !== 'function') { window.open(b.getAttribute('data-cartaz'), '_blank', 'noopener'); return; }
+    var img = visor.querySelector('[data-visor-img]');
+    img.src = b.getAttribute('data-cartaz');
+    img.alt = 'Cartaz: ' + b.getAttribute('data-cartaz-titulo');
+    visor.querySelector('[data-visor-legenda]').textContent = b.getAttribute('data-cartaz-titulo');
+    visor.classList.add('visor--cartaz');
+    visor.showModal();
+    var l = window.BNlenis && window.BNlenis(); if (l) l.stop();
+    visor.addEventListener('close', function fim() { visor.classList.remove('visor--cartaz'); visor.removeEventListener('close', fim); if (l) l.start(); });
+  });
 
   // ---------- Guardar no calendário: abre o calendário com o evento e os dias já preenchidos ----------
   function dataGoogle(d) { return new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }
