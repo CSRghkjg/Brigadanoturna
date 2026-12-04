@@ -157,7 +157,7 @@
           (ev.descricao ? '<p class="evento__desc">' + quebras(ev.descricao) + '</p>' : '') +
           '<div class="evento__acoes">' +
           '<a class="ligacao" href="' + linkMapa(ev.local) + '" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/></svg>' + esc(ev.local) + '</a>' +
-          '<a class="ligacao" href="#eventos" data-calendario="' + ev.id + '"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Guardar no calendário</a>' +
+          '<a class="ligacao" href="#eventos" data-calendario="' + ev.id + '" aria-haspopup="menu" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Guardar no calendário</a>' +
           '</div></div>' +
           (ev.imagem ? (RE_NUVEM.test(ev.imagem) ? imgNuvem(ev.imagem, '', '(max-width: 700px) 100vw, 600px', ' class="evento__img"') : '<img class="evento__img" src="' + esc(ev.imagem) + '" alt="" loading="lazy">') : '') +
           '</li>';
@@ -379,30 +379,64 @@
     $('[data-faq]').hidden = false;
   }
 
-  // ---------- Calendário (.ics) gerado no browser ----------
-  function icsTexto(t) { return String(t || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n'); }
-  function icsData(d) { return new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }
+  // ---------- Guardar no calendário: abre o calendário com o evento e os dias já preenchidos ----------
+  function dataGoogle(d) { return new Date(d).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }
+  function opcoesCalendario(e) {
+    var fim = e.data_fim || new Date(new Date(e.data_inicio).getTime() + 3 * 3600e3).toISOString();
+    var titulo = 'Brigada Noturna: ' + e.titulo;
+    var detalhes = (e.descricao ? e.descricao + '\n\n' : '') + 'Mais informação: https://www.brigadanoturna.pt/#eventos';
+    var q = function (o) { return Object.keys(o).map(function (k) { return k + '=' + encodeURIComponent(o[k]); }).join('&'); };
+    var google = { nome: 'Google Calendar', url: 'https://calendar.google.com/calendar/render?' + q({ action: 'TEMPLATE', text: titulo, dates: dataGoogle(e.data_inicio) + '/' + dataGoogle(fim), details: detalhes, location: e.local || '', ctz: 'Europe/Lisbon' }), novo: true };
+    var apple = { nome: 'iPhone / Apple', url: '/api/calendario?id=' + e.id, novo: false };
+    var outlook = { nome: 'Outlook', url: 'https://outlook.live.com/calendar/0/action/compose?' + q({ subject: titulo, startdt: new Date(e.data_inicio).toISOString(), enddt: new Date(fim).toISOString(), location: e.local || '', body: detalhes, path: '/calendar/action/compose', rru: 'addevent' }), novo: true };
+    var ficheiro = { nome: 'Outro (ficheiro .ics)', url: '/api/calendario?id=' + e.id, novo: false, ficheiro: true };
+    var maca = /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+    return maca ? [apple, google, outlook] : [google, apple, outlook, ficheiro];
+  }
+  var botaoMenuCal = null;
+  function fecharMenuCalendario() {
+    var m = $('.calendario-menu');
+    if (m) m.remove();
+    if (botaoMenuCal) { botaoMenuCal.setAttribute('aria-expanded', 'false'); botaoMenuCal = null; }
+  }
+  // o menu fica por cima de tudo (preso ao ecrã), logo abaixo do botão; se não couber, abre para cima
+  function posicionarMenuCal(menu, botao) {
+    var r = botao.getBoundingClientRect();
+    var w = menu.offsetWidth, h = menu.offsetHeight;
+    var esq = Math.max(12, Math.min(r.left, window.innerWidth - w - 12));
+    var topo = r.bottom + 6;
+    if (topo + h > window.innerHeight - 12 && r.top - h - 6 > 12) topo = r.top - h - 6;
+    menu.style.left = esq + 'px';
+    menu.style.top = topo + 'px';
+  }
   document.addEventListener('click', function (ev) {
     var a = ev.target.closest('[data-calendario]');
-    if (!a) return;
+    if (!a) { if (!ev.target.closest('.calendario-menu')) fecharMenuCalendario(); return; }
     ev.preventDefault();
     ev.stopPropagation();
+    var aberto = botaoMenuCal === a;
+    fecharMenuCalendario();
+    if (aberto) return;
     var e = (window.BNdados.eventos || []).filter(function (x) { return String(x.id) === a.getAttribute('data-calendario'); })[0];
     if (!e) return;
-    var fim = e.data_fim || new Date(new Date(e.data_inicio).getTime() + 3 * 3600e3).toISOString();
-    var linhas = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Brigada Noturna//Site//PT', 'BEGIN:VEVENT',
-      'UID:evento-' + e.id + '@brigadanoturna', 'DTSTAMP:' + icsData(new Date()), 'DTSTART:' + icsData(e.data_inicio),
-      'DTEND:' + icsData(fim), 'SUMMARY:' + icsTexto('Brigada Noturna: ' + e.titulo), 'LOCATION:' + icsTexto(e.local),
-      'DESCRIPTION:' + icsTexto(e.descricao), 'END:VEVENT', 'END:VCALENDAR'];
-    var url = URL.createObjectURL(new Blob([linhas.join('\r\n') + '\r\n'], { type: 'text/calendar;charset=utf-8' }));
-    var link = document.createElement('a');
-    link.href = url;
-    link.download = 'brigada-noturna-evento-' + e.id + '.ics';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+    var menu = document.createElement('div');
+    menu.className = 'calendario-menu';
+    menu.setAttribute('role', 'menu');
+    menu.innerHTML = '<p>Adicionar ao calendário</p>' + opcoesCalendario(e).map(function (o) {
+      return '<a role="menuitem" href="' + esc(o.url) + '"' + (o.novo ? ' target="_blank" rel="noopener"' : '') + (o.ficheiro ? ' download' : '') + '>' + esc(o.nome) + '</a>';
+    }).join('');
+    a.setAttribute('aria-expanded', 'true');
+    botaoMenuCal = a;
+    document.body.appendChild(menu);
+    posicionarMenuCal(menu, a);
+    menu.addEventListener('click', function (x) { if (x.target.closest('a')) setTimeout(fecharMenuCalendario, 50); });
+    if (ev.detail === 0) { var primeiro = $('a', menu); if (primeiro) primeiro.focus({ preventScroll: true }); } // só com teclado
   }, true);
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && botaoMenuCal) { var b = botaoMenuCal; fecharMenuCalendario(); b.focus(); }
+  });
+  window.addEventListener('scroll', function () { if (botaoMenuCal) posicionarMenuCal($('.calendario-menu'), botaoMenuCal); }, { passive: true });
+  window.addEventListener('resize', fecharMenuCalendario);
 
   // ---------- Enviar dúvida ----------
   function enviarDuvida(formData) {
