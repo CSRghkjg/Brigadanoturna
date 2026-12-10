@@ -8,7 +8,7 @@ window.BN_CONFIG = {
   // Fotos carregadas na app vão para a Cloudinary (o "cloud name" e o "upload preset" sem assinatura
   // são públicos). Nunca pôr aqui a API Secret. Se a Cloudinary falhar, a app usa o Supabase Storage.
   // Identificador interno da conta do presidente (não é preciso escrevê-lo: a app só pede a palavra-passe)
-  contaPresidente: 'presidente@brigadanoturna.app',
+  contaPresidente: 'presidente@brigadanoturna.pt',
   cloudinaryNome: 'bt23gvr4',
   cloudinaryPreset: 'brigada_noturna',
   email: 'bn.gmotard@gmail.com',
