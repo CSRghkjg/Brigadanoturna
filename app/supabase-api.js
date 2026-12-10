@@ -9,16 +9,6 @@ const sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseChave, {
 });
 const BUCKET = CFG.bucketImagens;
 const CONTA = CFG.contaPresidente || 'presidente@brigadanoturna.pt';
-// endereço antigo, só enquanto a base de dados não for atualizada (migração de 10/12/2026)
-const CONTA_ANTIGA = 'presidente@brigadanoturna.app';
-async function entrarComPalavraPasse(password) {
-  let r = await sb.auth.signInWithPassword({ email: CONTA, password });
-  if (r.error && /invalid login credentials/i.test(r.error.message || '')) {
-    const antiga = await sb.auth.signInWithPassword({ email: CONTA_ANTIGA, password });
-    if (!antiga.error) r = antiga;
-  }
-  return r;
-}
 
 // ---------- Datas sempre em hora de Portugal ----------
 const FMT_LX = new Intl.DateTimeFormat('en-GB', {
@@ -139,11 +129,11 @@ async function api(acao, dados = {}) {
     }
     case 'configurar': { // primeira vez: define a palavra-passe única
       await sim(sb.rpc('definir_palavra_passe', { palavra_passe: g('password') }));
-      await sim(entrarComPalavraPasse(g('password')));
+      await sim(sb.auth.signInWithPassword({ email: CONTA, password: g('password') }));
       return { csrf: 'supabase' };
     }
     case 'entrar': {
-      await sim(entrarComPalavraPasse(g('password')));
+      await sim(sb.auth.signInWithPassword({ email: CONTA, password: g('password') }));
       if (!(await sim(sb.rpc('reivindicar_presidencia')))) {
         await sb.auth.signOut();
         throw new Error('Palavra-passe errada.');
