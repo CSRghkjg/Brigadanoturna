@@ -658,99 +658,172 @@ async function escolherFotos(eventoId = null) {
   const form = $('#f-fotos', folha);
   const input = form.querySelector('input[type=file]');
   const previas = $('[data-previas]', form);
-  // lista das fotos escolhidas, pela ordem em que vão ser enviadas
+  previas.setAttribute('role', 'list');
+  // fotos escolhidas, pela ordem em que vão ser enviadas. Cada uma tem o seu quadrado já feito:
+  // ao reordenar só se mudam os quadrados de sítio (nada é redesenhado nem descodificado outra vez)
   let lista = [];
-  const contar = () => {
+  let jaTem = 0; // fotos que o evento escolhido já tem na galeria
+  const atualizarJaTem = () => {
+    const e = eventos.find((x) => x.id === Number(form.evento_id.value));
+    jaTem = (e && e.galeria && e.galeria[0] && e.galeria[0].count) || 0;
+  };
+  atualizarJaTem();
+  const rotular = () => {
+    lista.forEach((f, i) => {
+      if (previas.children[i] !== f.el) previas.insertBefore(f.el, previas.children[i] || null);
+      const capa = jaTem === 0 && i === 0;
+      f.etiqueta.textContent = capa ? 'Capa' : String(jaTem + i + 1);
+      f.etiqueta.classList.toggle('foto__capa--n', !capa);
+      f.el.setAttribute('aria-label', `${capa ? 'Capa do álbum' : 'Foto ' + (jaTem + i + 1)}. Arrasta ou usa as setas para mudar a ordem.`);
+      f.tirar.setAttribute('aria-label', `Tirar esta foto (${i + 1} de ${lista.length})`);
+    });
     const n = lista.length;
     $('[data-n-fotos]', form).textContent = n ? `${n} foto${n > 1 ? 's' : ''} · Juntar mais` : 'Escolher fotos';
-  };
-  const desenhar = (foco) => {
-    previas.innerHTML = lista.map((f, i) => `
-      <div class="previa" data-i="${i}" tabindex="0" role="listitem" aria-label="Foto ${i + 1} de ${lista.length}. Arrasta ou usa as setas para mudar a ordem.">
-        <img src="${f.url}" alt="" draggable="false"><span class="previa__n">${i + 1}</span>
-        <button type="button" class="previa__tirar" data-tirar="${i}" aria-label="Tirar a foto ${i + 1}">×</button>
-      </div>`).join('');
-    previas.setAttribute('role', 'list');
-    if (lista.length > 1) previas.dataset.dica = 'Arrasta as fotos para mudar a ordem';
+    if (n > 1) previas.dataset.dica = 'Mantém o dedo numa foto e arrasta para mudar a ordem';
     else delete previas.dataset.dica;
-    contar();
-    if (foco != null) { const el = previas.querySelector(`[data-i="${foco}"]`); if (el) el.focus(); }
+  };
+  form.evento_id.addEventListener('change', () => { atualizarJaTem(); rotular(); });
+  // miniatura pequena (uma vez só), para não andar a mexer em fotos de 12 MP no ecrã
+  const miniatura = async (file) => {
+    try {
+      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      const k = 240 / Math.min(bmp.width, bmp.height);
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(bmp.width * Math.min(1, k)));
+      c.height = Math.max(1, Math.round(bmp.height * Math.min(1, k)));
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      if (bmp.close) bmp.close();
+      const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.8));
+      if (blob) return URL.createObjectURL(blob);
+    } catch { /* usa a original */ }
+    return URL.createObjectURL(file);
+  };
+  const criarQuadrado = (item) => {
+    const el = document.createElement('div');
+    el.className = 'previa previa--a-carregar';
+    el.tabIndex = 0;
+    el.setAttribute('role', 'listitem');
+    el.innerHTML = '<img alt="" draggable="false" decoding="async"><em class="foto__capa"></em><button type="button" class="previa__tirar">×</button>';
+    item.el = el;
+    item.etiqueta = el.querySelector('em');
+    item.tirar = el.querySelector('button');
+    el._item = item;
+    return el;
+  };
+  let fila = Promise.resolve();
+  input.addEventListener('change', () => {
+    const novos = [...input.files].map((file) => ({ file }));
+    input.value = '';
+    $('.erro-form', form).textContent = '';
+    novos.forEach((it) => previas.appendChild(criarQuadrado(it)));
+    lista.push(...novos);
+    rotular();
+    // miniaturas uma a uma, para não encher a memória do telemóvel
+    novos.forEach((it) => {
+      fila = fila.then(async () => {
+        if (!lista.includes(it)) return;
+        it.url = await miniatura(it.file);
+        const img = it.el.querySelector('img');
+        img.onload = () => it.el.classList.remove('previa--a-carregar');
+        img.src = it.url;
+      });
+    });
+  });
+  const tirar = (item) => {
+    const i = lista.indexOf(item);
+    if (i < 0) return;
+    if (item.url) URL.revokeObjectURL(item.url);
+    item.el.remove();
+    lista.splice(i, 1);
+    rotular();
+    const prox = lista[Math.min(i, lista.length - 1)];
+    if (prox) prox.el.focus({ preventScroll: true });
   };
   const mover = (de, para) => {
     if (para < 0 || para >= lista.length || de === para) return;
     const [f] = lista.splice(de, 1);
     lista.splice(para, 0, f);
+    rotular();
   };
-  input.addEventListener('change', () => {
-    lista.push(...[...input.files].map((file) => ({ file, url: URL.createObjectURL(file) })));
-    input.value = '';
-    $('.erro-form', form).textContent = '';
-    desenhar();
-  });
   previas.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-tirar]');
-    if (!b) return;
-    const i = Number(b.dataset.tirar);
-    URL.revokeObjectURL(lista[i].url);
-    lista.splice(i, 1);
-    desenhar(lista.length ? Math.min(i, lista.length - 1) : null);
+    const b = e.target.closest('.previa__tirar');
+    if (b) tirar(b.closest('.previa')._item);
   });
   previas.addEventListener('keydown', (e) => {
     const el = e.target.closest('.previa');
-    if (!el) return;
-    const i = Number(el.dataset.i);
+    if (!el || e.target !== el) return;
+    const i = lista.indexOf(el._item);
     const passo = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
-    if (passo) { e.preventDefault(); mover(i, i + passo); desenhar(Math.max(0, Math.min(lista.length - 1, i + passo))); }
-    else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); el.querySelector('[data-tirar]').click(); }
-  });
-  // arrastar com o dedo ou o rato (pequena espera no toque para não estragar o scroll)
-  let arrasto = null;
-  previas.addEventListener('pointerdown', (e) => {
-    const el = e.target.closest('.previa');
-    if (!el || e.target.closest('[data-tirar]') || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    const inicio = { x: e.clientX, y: e.clientY };
-    const comecar = () => {
-      arrasto = { el, inicio, de: Number(el.dataset.i), para: Number(el.dataset.i), id: e.pointerId };
-      el.classList.add('previa--a-mover');
-      previas.classList.add('previas--a-ordenar');
-      try { el.setPointerCapture(e.pointerId); } catch { /* sem captura */ }
-      if (navigator.vibrate) navigator.vibrate(15);
-    };
-    if (e.pointerType === 'mouse') { comecar(); return; }
-    const espera = setTimeout(comecar, 220);
-    const cancelar = (ev) => {
-      if (ev.type === 'pointermove' && Math.hypot(ev.clientX - inicio.x, ev.clientY - inicio.y) < 8) return;
-      clearTimeout(espera);
-      ['pointermove', 'pointerup', 'pointercancel'].forEach((t) => el.removeEventListener(t, cancelar));
-    };
-    ['pointermove', 'pointerup', 'pointercancel'].forEach((t) => el.addEventListener(t, cancelar));
+    if (passo) { e.preventDefault(); mover(i, i + passo); el.focus(); }
+    else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); tirar(el._item); }
   });
   previas.addEventListener('contextmenu', (e) => { if (e.target.closest('.previa')) e.preventDefault(); });
+
+  // arrastar: com o dedo, mantém pressionado um instante; com o rato, arrasta logo
+  let arrasto = null;
+  let quadro = 0;
+  const comecarArrasto = (el, x, y, id) => {
+    const caixas = lista.map((f) => f.el.getBoundingClientRect()); // medidas lidas uma só vez
+    arrasto = { el, id, x0: x, y0: y, x, y, de: lista.indexOf(el._item), para: -1, caixas, alvo: null };
+    el.classList.add('previa--a-mover');
+    try { el.setPointerCapture(id); } catch { /* sem captura */ }
+    if (navigator.vibrate) navigator.vibrate(12);
+  };
+  const desenharArrasto = () => {
+    quadro = 0;
+    if (!arrasto) return;
+    const { el, x, y, x0, y0, caixas } = arrasto;
+    el.style.transform = `translate3d(${x - x0}px, ${y - y0}px, 0) scale(1.06)`;
+    let para = -1;
+    for (let i = 0; i < caixas.length; i++) {
+      const r = caixas[i];
+      if (i !== arrasto.de && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) { para = i; break; }
+    }
+    if (para !== arrasto.para) {
+      if (arrasto.alvo) arrasto.alvo.classList.remove('previa--alvo');
+      arrasto.alvo = para >= 0 ? lista[para].el : null;
+      if (arrasto.alvo) arrasto.alvo.classList.add('previa--alvo');
+      arrasto.para = para;
+    }
+  };
+  previas.addEventListener('pointerdown', (e) => {
+    const el = e.target.closest('.previa');
+    if (!el || e.target.closest('.previa__tirar') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (e.pointerType === 'mouse') { comecarArrasto(el, e.clientX, e.clientY, e.pointerId); return; }
+    const x0 = e.clientX, y0 = e.clientY;
+    el.classList.add('previa--a-premir');
+    const espera = setTimeout(() => { limpar(); comecarArrasto(el, x0, y0, e.pointerId); }, 280);
+    const cancelar = (ev) => {
+      if (ev.type === 'pointermove' && Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) < 10) return;
+      limpar();
+    };
+    function limpar() {
+      clearTimeout(espera);
+      el.classList.remove('previa--a-premir');
+      ['pointermove', 'pointerup', 'pointercancel'].forEach((t) => el.removeEventListener(t, cancelar));
+    }
+    ['pointermove', 'pointerup', 'pointercancel'].forEach((t) => el.addEventListener(t, cancelar));
+  });
   previas.addEventListener('touchmove', (e) => { if (arrasto) e.preventDefault(); }, { passive: false });
   previas.addEventListener('pointermove', (e) => {
     if (!arrasto || e.pointerId !== arrasto.id) return;
-    e.preventDefault();
-    arrasto.el.style.transform = `translate(${e.clientX - arrasto.inicio.x}px, ${e.clientY - arrasto.inicio.y}px) scale(1.08)`;
-    // descobre por cima de que foto está o dedo
-    const alvo = [...previas.querySelectorAll('.previa')].find((p) => {
-      if (p === arrasto.el) return false;
-      const r = p.getBoundingClientRect();
-      return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-    });
-    previas.querySelectorAll('.previa--alvo').forEach((p) => p.classList.remove('previa--alvo'));
-    if (alvo) { alvo.classList.add('previa--alvo'); arrasto.para = Number(alvo.dataset.i); }
+    arrasto.x = e.clientX;
+    arrasto.y = e.clientY;
+    if (!quadro) quadro = requestAnimationFrame(desenharArrasto);
   });
   const largar = (e) => {
     if (!arrasto || e.pointerId !== arrasto.id) return;
-    const { de, para } = arrasto;
+    if (quadro) { cancelAnimationFrame(quadro); quadro = 0; }
+    const { el, de, para, alvo } = arrasto;
     arrasto = null;
-    previas.classList.remove('previas--a-ordenar');
-    mover(de, para);
-    desenhar();
+    el.classList.remove('previa--a-mover');
+    el.style.transform = '';
+    if (alvo) alvo.classList.remove('previa--alvo');
+    if (para >= 0) mover(de, para);
   };
   previas.addEventListener('pointerup', largar);
   previas.addEventListener('pointercancel', largar);
-  folha.addEventListener('close', () => lista.forEach((f) => URL.revokeObjectURL(f.url)));
+  folha.addEventListener('close', () => lista.forEach((f) => f.url && URL.revokeObjectURL(f.url)));
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const erro = $('.erro-form', form);
