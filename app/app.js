@@ -555,7 +555,7 @@ async function verGaleria() {
         </div>
         <div class="grelha-fotos">${g.fotos.map((f, k) => `
           <button class="foto" data-foto-id="${f.id}" data-do-evento="${g.ev.id}" aria-label="${esc(f.legenda || 'Foto de ' + g.ev.titulo)}${k === 0 ? ' (capa)' : ''}">
-            <img src="${esc(urlFoto(f.imagem))}" alt="" loading="lazy">${k === 0 ? '<em class="foto__capa">Capa</em>' : ''}${f.legenda ? `<span>${esc(f.legenda)}</span>` : ''}</button>`).join('')}</div>
+            <img src="${esc(urlFoto(f.imagem, 320))}" alt="" loading="lazy" decoding="async">${k === 0 ? '<em class="foto__capa">Capa</em>' : ''}${f.legenda ? `<span>${esc(f.legenda)}</span>` : ''}</button>`).join('')}</div>
       </div>`).join('');
     const capas = new Set(lista.map((g) => g.fotos[0].id));
     $$('[data-foto-id]', cont).forEach((b) => b.addEventListener('click', () => {

@@ -85,6 +85,14 @@
   }
 
   // ---------- Supabase (REST) ----------
+  // pedidos grandes: o Supabase devolve no máximo 1000 linhas de cada vez, por isso vai aos blocos
+  function apiTudo(caminho, de, juntas) {
+    de = de || 0; juntas = juntas || [];
+    return api(caminho + '&limit=1000&offset=' + de).then(function (bloco) {
+      juntas = juntas.concat(bloco || []);
+      return bloco && bloco.length === 1000 ? apiTudo(caminho, de + 1000, juntas) : juntas;
+    });
+  }
   function api(caminho, opcoes) {
     opcoes = opcoes || {};
     var cab = { apikey: C.supabaseChave, 'Content-Type': 'application/json' };
@@ -542,9 +550,15 @@
 
   // ---------- Arranque ----------
   function arrancar() {
+    var pEventos = api('eventos?select=id,titulo,data_inicio,data_fim,local,descricao,so_mota,imagem&visivel=eq.true&order=data_inicio.desc&limit=300');
     var pedidos = [
-      api('eventos?select=id,titulo,data_inicio,data_fim,local,descricao,so_mota,imagem&visivel=eq.true&order=data_inicio.desc&limit=60').then(desenharEventos),
-      api('galeria?select=id,imagem,legenda,ordem,eventos(id,titulo,data_inicio,data_fim)&order=ordem.asc,id.asc&limit=500').then(desenharGaleria),
+      pEventos.then(desenharEventos),
+      // todas as fotos (só o essencial de cada uma); o evento de cada foto vem da lista de eventos
+      Promise.all([pEventos, apiTudo('galeria?select=id,imagem,legenda,evento_id&order=ordem.asc,id.asc')]).then(function (r) {
+        var porId = {};
+        r[0].forEach(function (e) { porId[e.id] = e; });
+        desenharGaleria(r[1].map(function (f) { f.eventos = porId[f.evento_id]; return f; }));
+      }),
       api('produtos?select=nome,descricao,preco,imagem,imagem_verso&visivel=eq.true&order=ordem.asc,id.asc').then(desenharLoja),
       api('rpc/perguntas_frequentes', { metodo: 'POST', corpo: '{}' }).then(desenharPerguntas, function () { desenharPerguntas([]); }),
     ].map(function (p) { return p.catch(function (e) { if (window.console) console.warn('Supabase:', e.message); }); });

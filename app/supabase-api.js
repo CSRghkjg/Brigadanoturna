@@ -233,8 +233,15 @@ async function api(acao, dados = {}) {
     }
 
     // --- galeria ---
-    case 'galeria':
-      return { itens: await sim(sb.from('galeria').select('*, eventos(id, titulo, data_inicio)').order('ordem').order('id')) };
+    case 'galeria': { // o Supabase devolve no máximo 1000 linhas por pedido: vai buscando aos blocos
+      const itens = [];
+      for (let de = 0; ; de += 1000) {
+        const bloco = await sim(sb.from('galeria').select('*, eventos(id, titulo, data_inicio)').order('ordem').order('id').range(de, de + 999));
+        itens.push(...bloco);
+        if (bloco.length < 1000) break;
+      }
+      return { itens };
+    }
     case 'galeria_adicionar': {
       const fotos = fd.getAll('fotos[]').filter((f) => f instanceof File && f.size);
       const eventoId = Number(g('evento_id'));
