@@ -82,7 +82,7 @@ async function reduzirFoto(ficheiro, maximo = 1800) {
 async function horaDaFoto(ficheiro) {
   try {
     if (ficheiro.type === 'image/jpeg') {
-      const v = new DataView(await ficheiro.slice(0, 256 * 1024).arrayBuffer());
+      const v = new DataView(await ficheiro.slice(0, 128 * 1024).arrayBuffer());
       if (v.getUint16(0) === 0xffd8) {
         let o = 2;
         while (o + 4 < v.byteLength) {
@@ -114,31 +114,36 @@ async function horaDaFoto(ficheiro) {
   return ficheiro.lastModified || 0;
 }
 
-// Detetor de nudez: corre no próprio telemóvel (nenhuma foto sai do aparelho para isto).
-// Só é carregado quando se escolhem fotos.
+// Detetor de nudez: corre no próprio telemóvel, em segundo plano (detetor-worker.js),
+// para não encravar o ecrã. Nenhuma foto sai do aparelho para isto. Só arranca quando se escolhem fotos.
 let detetorNudez = null;
+const pedidosNudez = new Map();
 function carregarDetetor() {
-  if (!detetorNudez) {
-    const script = (src) => new Promise((ok, falha) => {
-      const el = document.createElement('script');
-      el.src = src; el.onload = ok; el.onerror = () => falha(new Error('detetor'));
-      document.head.appendChild(el);
-    });
-    detetorNudez = ['vendor/tf.min.js', 'vendor/nsfwjs.min.js', 'vendor/nsfw-modelo.min.js', 'vendor/nsfw-pesos.min.js']
-      .reduce((p, src) => p.then(() => script(src)), Promise.resolve())
-      .then(() => window.nsfwjs.load())
-      .catch(() => null); // se falhar, as fotos seguem sem verificação
+  if (!detetorNudez && 'Worker' in window) {
+    try {
+      detetorNudez = new Worker('detetor-worker.js?v=1');
+      detetorNudez.onmessage = (e) => { const ok = pedidosNudez.get(e.data.id); pedidosNudez.delete(e.data.id); if (ok) ok(e.data.nudez); };
+      detetorNudez.onerror = () => { pedidosNudez.forEach((ok) => ok(false)); pedidosNudez.clear(); };
+    } catch { detetorNudez = null; }
   }
   return detetorNudez;
 }
-async function temNudez(canvas) {
-  const modelo = await carregarDetetor();
-  if (!modelo || !canvas) return false;
-  try {
-    const r = {};
-    (await modelo.classify(canvas)).forEach((x) => { r[x.className] = x.probability; });
-    return (r.Porn || 0) + (r.Hentai || 0) >= 0.5 || (r.Sexy || 0) >= 0.85;
-  } catch { return false; }
+let idNudez = 0;
+function temNudez(canvas) {
+  const w = carregarDetetor();
+  if (!w || !canvas) return Promise.resolve(false);
+  // quadrado de 224 px ao centro, que é o que o detetor vê
+  const lado = Math.min(canvas.width, canvas.height);
+  const c = document.createElement('canvas');
+  c.width = c.height = 224;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(canvas, (canvas.width - lado) / 2, (canvas.height - lado) / 2, lado, lado, 0, 0, 224, 224);
+  const imagem = ctx.getImageData(0, 0, 224, 224);
+  const id = ++idNudez;
+  return new Promise((ok) => {
+    pedidosNudez.set(id, ok);
+    w.postMessage({ id, imagem }, [imagem.data.buffer]);
+  });
 }
 
 // Versão censurada: a foto fica tão desfocada que não se distingue nada
@@ -789,7 +794,9 @@ async function escolherFotos(eventoId = null) {
   // miniatura pequena (uma vez só), para não andar a mexer em fotos de 12 MP no ecrã
   const miniatura = async (file) => {
     try {
-      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      let bmp;
+      try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image', resizeWidth: 360, resizeQuality: 'medium' }); }
+      catch { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
       const k = 240 / Math.min(bmp.width, bmp.height);
       const c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(bmp.width * Math.min(1, k)));
@@ -815,6 +822,7 @@ async function escolherFotos(eventoId = null) {
     return el;
   };
   let fila = Promise.resolve();
+  let verificacoes = Promise.resolve();
   let porVerificar = 0;
   input.addEventListener('change', async () => {
     const novos = [...input.files].map((file) => ({ file, hora: 0 }));
@@ -837,10 +845,14 @@ async function escolherFotos(eventoId = null) {
           const img = it.el.querySelector('img');
           img.onload = () => it.el.classList.remove('previa--a-carregar');
           img.src = it.url;
-          if (await temNudez(mini.canvas)) { it.nudez = 'nao'; rotular(); }
+          verificacoes = verificacoes.then(() => temNudez(mini.canvas)).then((n) => {
+            if (n && lista.includes(it)) { it.nudez = 'nao'; rotular(); }
+          });
         }
-        porVerificar--;
-        estado(porVerificar ? `A verificar ${porVerificar} foto${porVerificar > 1 ? 's' : ''}…` : '');
+        verificacoes = verificacoes.then(() => {
+          porVerificar--;
+          estado(porVerificar ? `A verificar ${porVerificar} foto${porVerificar > 1 ? 's' : ''}…` : '');
+        });
       });
     });
   });
@@ -952,7 +964,7 @@ async function escolherFotos(eventoId = null) {
     if (!lista.length) { erro.textContent = 'Escolhe pelo menos uma foto.'; return; }
     const botao = $('[form=f-fotos]', folha);
     botao.disabled = true;
-    if (porVerificar) { botao.textContent = 'A verificar as fotos…'; await fila; }
+    if (porVerificar) { botao.textContent = 'A verificar as fotos…'; await fila; await verificacoes; }
     const escolhidas = lista.filter(vai);
     if (!escolhidas.length) { botao.disabled = false; botao.textContent = 'Enviar fotos'; erro.textContent = 'Não há fotos para enviar: as que restam estão marcadas para não ir.'; return; }
     const ficheiros = escolhidas.map((f) => ({ file: f.file, desfocar: f.nudez === 'desfocada' }));
