@@ -232,6 +232,15 @@ svg.i--pequeno { width: 16px; height: 16px; vertical-align: -3px; }
 .previas { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; margin-top: 10px; }
 .previas:empty { display: none; }
 .previas { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.previas-barra { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; min-height: 36px; font-size: .82rem; color: var(--texto-2); }
+.previas-barra[hidden] { display: none; }
+.aviso-nudez { margin: 10px 0 0; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(208,26,66,.5); background: rgba(208,26,66,.12); font-size: .85rem; line-height: 1.45; }
+.aviso-nudez[hidden] { display: none; }
+.previa--nudez img { filter: blur(14px) saturate(.6); clip-path: inset(0 round 10px); }
+.previa--fora .foto__capa { opacity: .6; }
+.previa__nudez { position: absolute; left: 4px; right: 4px; bottom: 4px; padding: 4px 6px; border: 0; border-radius: 8px; background: var(--vermelho); color: #fff; font-family: inherit; font-size: .66rem; font-weight: 700; line-height: 1.2; cursor: pointer; }
+.previa:not(.previa--nudez) .previa__nudez { background: rgba(23,160,88,.92); }
+.previa__nudez[hidden] { display: none; }
 .previas[data-dica]::before { content: attr(data-dica); grid-column: 1 / -1; font-size: .8rem; color: var(--texto-2); }
 .previa { position: relative; border-radius: 10px; background: var(--sup, #1b1b1f); cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; contain: layout paint; }
 .previa img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; pointer-events: none; }

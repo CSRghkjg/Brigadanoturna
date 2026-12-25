@@ -43,6 +43,7 @@ const ICONES = {
   cima: '<path d="m18 15-6-6-6 6"/>',
   baixo: '<path d="m6 9 6 6 6-6"/>',
   foto: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="12" r="3.5"/>',
+  relogio: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
 };
 const icone = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONES[n]}</svg>`;
 
@@ -75,6 +76,87 @@ async function reduzirFoto(ficheiro, maximo = 1800) {
   } catch {
     return ficheiro;
   }
+}
+
+// Hora a que a foto foi tirada (vem no EXIF das fotos JPEG). Sem EXIF, usa a data do ficheiro.
+async function horaDaFoto(ficheiro) {
+  try {
+    if (ficheiro.type === 'image/jpeg') {
+      const v = new DataView(await ficheiro.slice(0, 256 * 1024).arrayBuffer());
+      if (v.getUint16(0) === 0xffd8) {
+        let o = 2;
+        while (o + 4 < v.byteLength) {
+          const marca = v.getUint16(o), tam = v.getUint16(o + 2);
+          if (marca === 0xffe1 && v.getUint32(o + 4) === 0x45786966) { // "Exif"
+            const t = o + 10, le = v.getUint16(t) === 0x4949;
+            const u16 = (x) => v.getUint16(t + x, le), u32 = (x) => v.getUint32(t + x, le);
+            const procurar = (ifd, etiqueta) => {
+              const n = u16(ifd);
+              for (let i = 0; i < n; i++) { const e = ifd + 2 + i * 12; if (u16(e) === etiqueta) return e; }
+              return -1;
+            };
+            const ptr = procurar(u32(4), 0x8769); // sub-IFD Exif
+            const e = ptr >= 0 ? procurar(u32(ptr + 8), 0x9003) : -1; // DateTimeOriginal
+            if (e >= 0) {
+              let txt = '';
+              for (let i = 0; i < 19; i++) txt += String.fromCharCode(v.getUint8(t + u32(e + 8) + i));
+              const m = txt.match(/^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/);
+              if (m) return Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]);
+            }
+            break;
+          }
+          if ((marca & 0xff00) !== 0xff00) break;
+          o += 2 + tam;
+        }
+      }
+    }
+  } catch { /* sem EXIF */ }
+  return ficheiro.lastModified || 0;
+}
+
+// Detetor de nudez: corre no próprio telemóvel (nenhuma foto sai do aparelho para isto).
+// Só é carregado quando se escolhem fotos.
+let detetorNudez = null;
+function carregarDetetor() {
+  if (!detetorNudez) {
+    const script = (src) => new Promise((ok, falha) => {
+      const el = document.createElement('script');
+      el.src = src; el.onload = ok; el.onerror = () => falha(new Error('detetor'));
+      document.head.appendChild(el);
+    });
+    detetorNudez = ['vendor/tf.min.js', 'vendor/nsfwjs.min.js', 'vendor/nsfw-modelo.min.js', 'vendor/nsfw-pesos.min.js']
+      .reduce((p, src) => p.then(() => script(src)), Promise.resolve())
+      .then(() => window.nsfwjs.load())
+      .catch(() => null); // se falhar, as fotos seguem sem verificação
+  }
+  return detetorNudez;
+}
+async function temNudez(canvas) {
+  const modelo = await carregarDetetor();
+  if (!modelo || !canvas) return false;
+  try {
+    const r = {};
+    (await modelo.classify(canvas)).forEach((x) => { r[x.className] = x.probability; });
+    return (r.Porn || 0) + (r.Hentai || 0) >= 0.5 || (r.Sexy || 0) >= 0.85;
+  } catch { return false; }
+}
+
+// Versão censurada: a foto fica tão desfocada que não se distingue nada
+async function desfocarFoto(ficheiro) {
+  const bmp = await createImageBitmap(ficheiro, { imageOrientation: 'from-image' });
+  const f = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
+  const w = Math.round(bmp.width * f), h = Math.round(bmp.height * f);
+  const pequeno = document.createElement('canvas');
+  pequeno.width = Math.max(1, Math.round(w / 60)); pequeno.height = Math.max(1, Math.round(h / 60));
+  pequeno.getContext('2d').drawImage(bmp, 0, 0, pequeno.width, pequeno.height);
+  if (bmp.close) bmp.close();
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(pequeno, 0, 0, w, h);
+  const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.8));
+  return new File([blob], ficheiro.name.replace(/\.\w+$/, '') + '-censurada.jpg', { type: 'image/jpeg' });
 }
 
 async function ocupado(botao, tarefa) {
@@ -650,6 +732,9 @@ async function escolherFotos(eventoId = null) {
       <div class="campo"><span class="rotulo">Fotos</span>
         <label class="botao botao--sec escolher-varias">${icone('foto')}<span data-n-fotos>Escolher fotos</span>
           <input type="file" name="fotos" accept="image/jpeg,image/png,image/webp" multiple hidden></label>
+        <div class="previas-barra" data-previas-barra hidden><span data-estado-fotos></span>
+          <button type="button" class="botao botao--sec botao--pequeno" data-ordenar-hora>${icone('relogio')}Ordenar pela hora</button></div>
+        <p class="aviso-nudez" data-aviso-nudez hidden></p>
         <div class="previas" data-previas></div></div>
       <p class="erro-form" role="alert"></p>
     </form>`,
@@ -668,20 +753,38 @@ async function escolherFotos(eventoId = null) {
     jaTem = (e && e.galeria && e.galeria[0] && e.galeria[0].count) || 0;
   };
   atualizarJaTem();
+  const NUDEZ = { nao: 'Nudez · não vai', desfocada: 'Nudez · vai desfocada', normal: 'Vai normal' };
+  const vai = (f) => !f.nudez || f.nudez !== 'nao';
   const rotular = () => {
+    let k = 0;
     lista.forEach((f, i) => {
       if (previas.children[i] !== f.el) previas.insertBefore(f.el, previas.children[i] || null);
-      const capa = jaTem === 0 && i === 0;
-      f.etiqueta.textContent = capa ? 'Capa' : String(jaTem + i + 1);
+      const entra = vai(f);
+      const capa = entra && jaTem === 0 && k === 0;
+      const pos = jaTem + k + 1;
+      f.etiqueta.textContent = !entra ? '—' : capa ? 'Capa' : String(pos);
       f.etiqueta.classList.toggle('foto__capa--n', !capa);
-      f.el.setAttribute('aria-label', `${capa ? 'Capa do álbum' : 'Foto ' + (jaTem + i + 1)}. Arrasta ou usa as setas para mudar a ordem.`);
+      f.el.classList.toggle('previa--nudez', !!f.nudez && f.nudez !== 'normal');
+      f.el.classList.toggle('previa--fora', !entra);
+      if (f.nudez) { f.botaoNudez.hidden = false; f.botaoNudez.textContent = NUDEZ[f.nudez]; }
+      f.el.setAttribute('aria-label', `${!entra ? 'Não vai ser enviada' : capa ? 'Capa do álbum' : 'Foto ' + pos}. Arrasta ou usa as setas para mudar a ordem.`);
       f.tirar.setAttribute('aria-label', `Tirar esta foto (${i + 1} de ${lista.length})`);
+      if (entra) k++;
     });
     const n = lista.length;
     $('[data-n-fotos]', form).textContent = n ? `${n} foto${n > 1 ? 's' : ''} · Juntar mais` : 'Escolher fotos';
     if (n > 1) previas.dataset.dica = 'Mantém o dedo numa foto e arrasta para mudar a ordem';
     else delete previas.dataset.dica;
+    $('[data-previas-barra]', form).hidden = n < 2;
+    const suspeitas = lista.filter((f) => f.nudez).length;
+    const aviso = $('[data-aviso-nudez]', form);
+    aviso.hidden = !suspeitas;
+    aviso.textContent = suspeitas ? `⚠️ ${suspeitas} foto${suspeitas > 1 ? 's podem' : ' pode'} ter nudez e está${suspeitas > 1 ? 'o' : ''} escondida${suspeitas > 1 ? 's' : ''}. Toca na etiqueta da foto para escolher: não enviar, enviar desfocada ou enviar normal (se não tiver nudez).` : '';
   };
+  const estado = (txt) => { $('[data-estado-fotos]', form).textContent = txt; };
+  let mexeuAMao = false; // depois de arrastar à mão, a app já não reordena sozinha
+  const porHora = () => { lista.sort((a, b) => a.hora - b.hora); rotular(); };
+  $('[data-ordenar-hora]', form).addEventListener('click', () => { porHora(); avisar('Fotos ordenadas pela hora em que foram tiradas.'); });
   form.evento_id.addEventListener('change', () => { atualizarJaTem(); rotular(); });
   // miniatura pequena (uma vez só), para não andar a mexer em fotos de 12 MP no ecrã
   const miniatura = async (file) => {
@@ -694,38 +797,50 @@ async function escolherFotos(eventoId = null) {
       c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
       if (bmp.close) bmp.close();
       const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.8));
-      if (blob) return URL.createObjectURL(blob);
+      if (blob) return { url: URL.createObjectURL(blob), canvas: c };
     } catch { /* usa a original */ }
-    return URL.createObjectURL(file);
+    return { url: URL.createObjectURL(file), canvas: null };
   };
   const criarQuadrado = (item) => {
     const el = document.createElement('div');
     el.className = 'previa previa--a-carregar';
     el.tabIndex = 0;
     el.setAttribute('role', 'listitem');
-    el.innerHTML = '<img alt="" draggable="false" decoding="async"><em class="foto__capa"></em><button type="button" class="previa__tirar">×</button>';
+    el.innerHTML = '<img alt="" draggable="false" decoding="async"><em class="foto__capa"></em><button type="button" class="previa__tirar">×</button><button type="button" class="previa__nudez" hidden></button>';
     item.el = el;
+    item.botaoNudez = el.querySelector('.previa__nudez');
     item.etiqueta = el.querySelector('em');
-    item.tirar = el.querySelector('button');
+    item.tirar = el.querySelector('.previa__tirar');
     el._item = item;
     return el;
   };
   let fila = Promise.resolve();
-  input.addEventListener('change', () => {
-    const novos = [...input.files].map((file) => ({ file }));
+  let porVerificar = 0;
+  input.addEventListener('change', async () => {
+    const novos = [...input.files].map((file) => ({ file, hora: 0 }));
     input.value = '';
+    if (!novos.length) return;
     $('.erro-form', form).textContent = '';
+    carregarDetetor(); // começa já a descarregar o detetor
+    await Promise.all(novos.map(async (it) => { it.hora = await horaDaFoto(it.file); }));
     novos.forEach((it) => previas.appendChild(criarQuadrado(it)));
     lista.push(...novos);
-    rotular();
-    // miniaturas uma a uma, para não encher a memória do telemóvel
+    if (!mexeuAMao) porHora(); else rotular();
+    porVerificar += novos.length;
+    estado(`A verificar ${porVerificar} foto${porVerificar > 1 ? 's' : ''}…`);
+    // miniaturas e verificação uma a uma, para não encher a memória do telemóvel
     novos.forEach((it) => {
       fila = fila.then(async () => {
-        if (!lista.includes(it)) return;
-        it.url = await miniatura(it.file);
-        const img = it.el.querySelector('img');
-        img.onload = () => it.el.classList.remove('previa--a-carregar');
-        img.src = it.url;
+        if (lista.includes(it)) {
+          const mini = await miniatura(it.file);
+          it.url = mini.url;
+          const img = it.el.querySelector('img');
+          img.onload = () => it.el.classList.remove('previa--a-carregar');
+          img.src = it.url;
+          if (await temNudez(mini.canvas)) { it.nudez = 'nao'; rotular(); }
+        }
+        porVerificar--;
+        estado(porVerificar ? `A verificar ${porVerificar} foto${porVerificar > 1 ? 's' : ''}…` : '');
       });
     });
   });
@@ -747,14 +862,20 @@ async function escolherFotos(eventoId = null) {
   };
   previas.addEventListener('click', (e) => {
     const b = e.target.closest('.previa__tirar');
-    if (b) tirar(b.closest('.previa')._item);
+    if (b) { tirar(b.closest('.previa')._item); return; }
+    const n = e.target.closest('.previa__nudez');
+    if (n) {
+      const it = n.closest('.previa')._item;
+      it.nudez = { nao: 'desfocada', desfocada: 'normal', normal: 'nao' }[it.nudez];
+      rotular();
+    }
   });
   previas.addEventListener('keydown', (e) => {
     const el = e.target.closest('.previa');
     if (!el || e.target !== el) return;
     const i = lista.indexOf(el._item);
     const passo = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
-    if (passo) { e.preventDefault(); mover(i, i + passo); el.focus(); }
+    if (passo) { e.preventDefault(); mexeuAMao = true; mover(i, i + passo); el.focus(); }
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); tirar(el._item); }
   });
   previas.addEventListener('contextmenu', (e) => { if (e.target.closest('.previa')) e.preventDefault(); });
@@ -788,7 +909,7 @@ async function escolherFotos(eventoId = null) {
   };
   previas.addEventListener('pointerdown', (e) => {
     const el = e.target.closest('.previa');
-    if (!el || e.target.closest('.previa__tirar') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (!el || e.target.closest('.previa__tirar, .previa__nudez') || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if (e.pointerType === 'mouse') { comecarArrasto(el, e.clientX, e.clientY, e.pointerId); return; }
     const x0 = e.clientX, y0 = e.clientY;
     el.classList.add('previa--a-premir');
@@ -819,7 +940,7 @@ async function escolherFotos(eventoId = null) {
     el.classList.remove('previa--a-mover');
     el.style.transform = '';
     if (alvo) alvo.classList.remove('previa--alvo');
-    if (para >= 0) mover(de, para);
+    if (para >= 0) { mexeuAMao = true; mover(de, para); }
   };
   previas.addEventListener('pointerup', largar);
   previas.addEventListener('pointercancel', largar);
@@ -829,17 +950,20 @@ async function escolherFotos(eventoId = null) {
     const erro = $('.erro-form', form);
     if (!form.evento_id.value) { erro.textContent = 'Escolhe o evento a que as fotos pertencem.'; form.evento_id.focus(); return; }
     if (!lista.length) { erro.textContent = 'Escolhe pelo menos uma foto.'; return; }
-    const ficheiros = lista.map((f) => f.file);
-    const destino = Number(form.evento_id.value);
     const botao = $('[form=f-fotos]', folha);
     botao.disabled = true;
+    if (porVerificar) { botao.textContent = 'A verificar as fotos…'; await fila; }
+    const escolhidas = lista.filter(vai);
+    if (!escolhidas.length) { botao.disabled = false; botao.textContent = 'Enviar fotos'; erro.textContent = 'Não há fotos para enviar: as que restam estão marcadas para não ir.'; return; }
+    const ficheiros = escolhidas.map((f) => ({ file: f.file, desfocar: f.nudez === 'desfocada' }));
+    const destino = Number(form.evento_id.value);
     let total = 0;
     const erros = [];
     for (let i = 0; i < ficheiros.length; i += 3) { // de 3 em 3
       botao.textContent = `A enviar ${Math.min(i + 3, ficheiros.length)} de ${ficheiros.length}…`;
       const fd = new FormData();
       fd.append('evento_id', destino);
-      for (const f of ficheiros.slice(i, i + 3)) fd.append('fotos[]', await reduzirFoto(f));
+      for (const f of ficheiros.slice(i, i + 3)) fd.append('fotos[]', f.desfocar ? await desfocarFoto(f.file) : await reduzirFoto(f.file));
       try { const r = await api('galeria_adicionar', fd); total += r.adicionadas; erros.push(...r.erros); }
       catch (e) { erros.push(e.message); }
     }

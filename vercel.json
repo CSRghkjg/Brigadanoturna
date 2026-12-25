@@ -33,6 +33,15 @@
           "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://res.cloudinary.com https://xcrhirnolutbzrlpzdwz.supabase.co; font-src 'self'; connect-src 'self' https://xcrhirnolutbzrlpzdwz.supabase.co wss://xcrhirnolutbzrlpzdwz.supabase.co https://api.cloudinary.com; manifest-src 'self'; worker-src 'self'; frame-src 'none'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self' mailto:"
         }
       ]
+    },
+    {
+      "source": "/app/vendor/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=2592000"
+        }
+      ]
     }
   ]
 }
