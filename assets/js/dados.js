@@ -194,7 +194,7 @@
     var proximos = eventos.filter(function (e) { return fimDe(e) >= limite; })
       .sort(function (a, b) { return new Date(a.data_inicio) - new Date(b.data_inicio); }).slice(0, 12);
     var passados = eventos.filter(function (e) { return fimDe(e) < limite; })
-      .sort(function (a, b) { return new Date(b.data_inicio) - new Date(a.data_inicio); }).slice(0, 8);
+      .sort(function (a, b) { return new Date(b.data_inicio) - new Date(a.data_inicio); });
 
     // Dados estruturados dos próximos eventos (resultados de eventos no Google)
     if (proximos.length) {
