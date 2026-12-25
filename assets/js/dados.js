@@ -294,7 +294,7 @@
           (ev.local ? '<p class="marco__local">' + esc(ev.local) + '</p>' : '') +
           '<div class="marco__fundo"><span class="marco__tipo">' + (ev.so_mota ? 'Passeio de mota' : 'Aberto a todos') + '</span>' +
           (album ? '<span class="marco__fotos" aria-hidden="true">Ver ' + nf + ' foto' + (nf > 1 ? 's' : '') + ' <span>→</span></span>'
-                 : '<span class="marco__embreve">Fotos em breve</span>') +
+                 : (Date.now() - new Date(ev.data_fim || ev.data_inicio).getTime() < 365 * 864e5 ? '<span class="marco__embreve">Fotos em breve</span>' : '')) +
           '</div></div></li>';
     }).join('');
     var marcos = pista.querySelectorAll('.marco');
