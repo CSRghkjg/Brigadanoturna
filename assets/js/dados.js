@@ -401,8 +401,10 @@
     }
     function mostrar(i) {
       var fs = visorAlbum._album.fotos, n = fs.length;
-      i = (i + n) % n;
+      if (i < 0 || i >= n) return; // sem voltas: na última foto para, na primeira também
       visorAlbum._i = i;
+      $('[data-a-ant]', visorAlbum).disabled = i === 0;
+      $('[data-a-seg]', visorAlbum).disabled = i === n - 1;
       var f = fs[i], img = $('[data-a-img]', visorAlbum);
       img.classList.remove('entrar'); void img.offsetWidth; img.classList.add('entrar');
       img.src = window.BNnuvem(f.imagem);
@@ -410,7 +412,7 @@
       $('[data-a-contador]', visorAlbum).textContent = n > 1 ? (i + 1) + ' / ' + n : '';
       [].forEach.call($('[data-a-minis]', visorAlbum).children, function (m, k) { m.setAttribute('aria-current', String(k === i)); if (k === i && m.scrollIntoView) m.scrollIntoView({ block: 'nearest', inline: 'center' }); });
       // pré-carregar a seguinte
-      if (n > 1) { var pre = new Image(); pre.src = window.BNnuvem(fs[(i + 1) % n].imagem); }
+      if (i + 1 < n) { var pre = new Image(); pre.src = window.BNnuvem(fs[i + 1].imagem); }
     }
     visorAlbum._album = album;
     $('[data-a-titulo]', visorAlbum).textContent = album.ev.titulo;

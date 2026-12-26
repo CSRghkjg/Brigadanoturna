@@ -324,6 +324,7 @@ html.com-visor { overflow: hidden; }
 .album-visor__seta:hover { background: var(--vermelho); border-color: var(--vermelho); }
 .album-visor__seta--ant { left: max(12px, calc(var(--margem) - 8px)); }
 .album-visor__seta--seg { right: max(12px, calc(var(--margem) - 8px)); }
+.album-visor__seta:disabled { opacity: 0; pointer-events: none; }
 .album-visor--uma .album-visor__seta, .album-visor--uma .album-visor__minis { display: none; }
 .album-visor__legenda { text-align: center; color: var(--texto-2); padding: 10px var(--margem) 0; min-height: 1.6em; }
 .album-visor__minis { display: flex; gap: 8px; overflow-x: auto; padding: 16px var(--margem) max(16px, env(safe-area-inset-bottom)); scrollbar-width: none; justify-content: safe center; }
