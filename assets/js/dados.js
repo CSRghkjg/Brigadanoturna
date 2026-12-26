@@ -65,6 +65,19 @@
       '" sizes="' + tam + '" alt="' + esc(alt) + '"' + (extra || '') + ' loading="lazy" decoding="async">';
   }
   window.BNnuvem = function (url) { return RE_NUVEM.test(url) ? nuvem(url, 2000) : url; };
+  // Foto do álbum em grande: 1280 px chega para telemóveis e tablets (metade do peso); 2000 px para ecrãs grandes
+  var LARGURA_ALBUM = window.screen && Math.min(screen.width, screen.height) > 900 ? 2000 : 1280;
+  function fotoAlbum(url) { return RE_NUVEM.test(url) ? nuvem(url, LARGURA_ALBUM) : url; }
+  function fotoRapida(url) { return RE_NUVEM.test(url) ? nuvem(url, 480) : url; }
+  var JA_CARREGADAS = {};
+  function preCarregar(url) {
+    if (!url || JA_CARREGADAS[url]) return;
+    JA_CARREGADAS[url] = 'a carregar';
+    var im = new Image();
+    im.onload = function () { JA_CARREGADAS[url] = true; };
+    im.onerror = function () { delete JA_CARREGADAS[url]; };
+    im.src = url;
+  }
 
   // Fotos da loja que vieram com o site têm versões WebP em 3 tamanhos; as carregadas na app não.
   function imgProduto(caminho, alt, classe) {
@@ -353,6 +366,11 @@
         '<span class="album__info"><small>' + diasEvento(a.ev) + '</small>' +
         '<strong>' + esc(a.ev.titulo) + '</strong>' + (desc ? '<span>' + esc(desc) + '</span>' : '') + '</span></button></li>';
     }).join('');
+    ul.addEventListener('pointerdown', function (ev) {
+      var b = ev.target.closest('[data-album]');
+      var a = b && ALBUNS[b.getAttribute('data-album')];
+      if (a) a.fotos.slice(0, 2).forEach(function (f) { preCarregar(fotoAlbum(f.imagem)); });
+    });
     ul.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-album]');
       if (b) abrirAlbum(ALBUNS[b.getAttribute('data-album')], 0);
@@ -407,12 +425,24 @@
       $('[data-a-seg]', visorAlbum).disabled = i === n - 1;
       var f = fs[i], img = $('[data-a-img]', visorAlbum);
       img.classList.remove('entrar'); void img.offsetWidth; img.classList.add('entrar');
-      img.src = window.BNnuvem(f.imagem);
+      var grande = fotoAlbum(f.imagem);
+      if (JA_CARREGADAS[grande] === true || !RE_NUVEM.test(f.imagem)) {
+        img.src = grande; img.classList.remove('a-focar');
+      } else {
+        // mostra logo uma versão pequena (carrega num instante) e troca pela grande quando chegar
+        img.src = fotoRapida(f.imagem); img.classList.add('a-focar');
+        var im = new Image();
+        im.onload = function () {
+          JA_CARREGADAS[grande] = true;
+          if (visorAlbum._i === i && visorAlbum._album.fotos === fs) { img.src = grande; img.classList.remove('a-focar'); }
+        };
+        im.src = grande;
+      }
       img.alt = 'Foto ' + (i + 1) + ' de ' + visorAlbum._album.ev.titulo;
       $('[data-a-contador]', visorAlbum).textContent = n > 1 ? (i + 1) + ' / ' + n : '';
       [].forEach.call($('[data-a-minis]', visorAlbum).children, function (m, k) { m.setAttribute('aria-current', String(k === i)); if (k === i && m.scrollIntoView) m.scrollIntoView({ block: 'nearest', inline: 'center' }); });
-      // pré-carregar a seguinte
-      if (i + 1 < n) { var pre = new Image(); pre.src = window.BNnuvem(fs[i + 1].imagem); }
+      // pré-carregar as próximas duas e a anterior
+      [i + 1, i + 2, i - 1].forEach(function (k) { if (k >= 0 && k < n) preCarregar(fotoAlbum(fs[k].imagem)); });
     }
     visorAlbum._album = album;
     $('[data-a-titulo]', visorAlbum).textContent = album.ev.titulo;
