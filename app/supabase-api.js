@@ -62,7 +62,7 @@ async function pedirFotos(corpo) {
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (sessao ? sessao.access_token : '') },
   });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(j.erro || 'Erro ' + r.status); e.estado = r.status; throw e; }
+  if (!r.ok) throw new Error(j.erro || 'Erro ' + r.status);
   return j;
 }
 const autorizacoes = {}; // por pasta; valem 1 hora na Cloudinary, aqui renovam-se aos 30 minutos
@@ -80,11 +80,7 @@ async function carregarCloudinary(ficheiro, pasta) {
   const fd = new FormData();
   fd.append('file', ficheiro);
   try {
-    const campos = await autorizacao(pasta).catch((e) => {
-      // enquanto a chave não estiver no Vercel (503), usa o envio antigo
-      if (e.estado === 503 && C.cloudinaryPreset) return { upload_preset: C.cloudinaryPreset, folder: 'brigada-noturna/' + pasta };
-      throw e;
-    });
+    const campos = await autorizacao(pasta);
     for (const k in campos) fd.append(k, campos[k]);
     const r = await fetch(`https://api.cloudinary.com/v1_1/${C.cloudinaryNome}/image/upload`, { method: 'POST', body: fd });
     const j = await r.json();
