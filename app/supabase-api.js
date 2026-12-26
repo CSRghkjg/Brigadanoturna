@@ -53,14 +53,39 @@ async function sim(promessa) {
 
 // ---------- Fotos (Supabase Storage) ----------
 // 1.º Cloudinary (fotos otimizadas e redimensionadas sozinhas); se falhar, Supabase Storage
+// Cada envio leva uma autorização assinada pelo servidor (/api/fotos), que só a dá ao presidente.
+const URL_FOTOS = new URL('../api/fotos', location.href).href;
+async function pedirFotos(corpo) {
+  const sessao = await sessaoAtual();
+  const r = await fetch(URL_FOTOS, {
+    method: 'POST', body: JSON.stringify(corpo),
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (sessao ? sessao.access_token : '') },
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(j.erro || 'Erro ' + r.status); e.estado = r.status; throw e; }
+  return j;
+}
+const autorizacoes = {}; // por pasta; valem 1 hora na Cloudinary, aqui renovam-se aos 30 minutos
+function autorizacao(pasta) {
+  const a = autorizacoes[pasta];
+  if (a && Date.now() - a.em < 30 * 60e3) return a.pedido;
+  const nova = { em: Date.now(), pedido: pedirFotos({ acao: 'assinar', pasta }).then((r) => r.campos) };
+  nova.pedido.catch(() => { if (autorizacoes[pasta] === nova) delete autorizacoes[pasta]; });
+  autorizacoes[pasta] = nova;
+  return nova.pedido;
+}
 async function carregarCloudinary(ficheiro, pasta) {
   const C = window.BN_CONFIG || {};
-  if (!C.cloudinaryNome || !C.cloudinaryPreset) return null;
+  if (!C.cloudinaryNome) return null;
   const fd = new FormData();
   fd.append('file', ficheiro);
-  fd.append('upload_preset', C.cloudinaryPreset);
-  fd.append('folder', 'brigada-noturna/' + pasta);
   try {
+    const campos = await autorizacao(pasta).catch((e) => {
+      // enquanto a chave não estiver no Vercel (503), usa o envio antigo
+      if (e.estado === 503 && C.cloudinaryPreset) return { upload_preset: C.cloudinaryPreset, folder: 'brigada-noturna/' + pasta };
+      throw e;
+    });
+    for (const k in campos) fd.append(k, campos[k]);
     const r = await fetch(`https://api.cloudinary.com/v1_1/${C.cloudinaryNome}/image/upload`, { method: 'POST', body: fd });
     const j = await r.json();
     if (!r.ok || !j.secure_url) { console.warn('Cloudinary:', j.error && j.error.message); return null; }
@@ -79,19 +104,36 @@ function caminhoNoBucket(url) {
   const marca = `/storage/v1/object/public/${BUCKET}/`;
   return url && url.includes(marca) ? decodeURIComponent(url.split(marca)[1]) : null;
 }
-async function apagarFoto(url) {
-  const c = caminhoNoBucket(url);
-  if (c) await sb.storage.from(BUCKET).remove([c]); // fotos do site (assets/...) nunca são apagadas
+// Apaga os ficheiros onde estiverem (Supabase ou Cloudinary). Chamar só DEPOIS de os tirar da base de dados.
+// As fotos do próprio site (assets/...) nunca são apagadas. Se falhar, a foto já não aparece no site na mesma.
+async function apagarFotos(urls) {
+  urls = urls.filter(Boolean);
+  try {
+    const caminhos = urls.map(caminhoNoBucket).filter(Boolean);
+    for (let i = 0; i < caminhos.length; i += 100) await sb.storage.from(BUCKET).remove(caminhos.slice(i, i + 100));
+    const nuvem = urls.filter((u) => u.includes('res.cloudinary.com/'));
+    for (let i = 0; i < nuvem.length; i += 100) await pedirFotos({ acao: 'apagar', urls: nuvem.slice(i, i + 100) });
+  } catch (e) { console.warn('Apagar fotos:', e.message); }
 }
-async function fotoDoFormulario(fd, campo, atual, pasta) {
+// devolve o endereço a guardar; a foto antiga, se deixar de servir, vai para "antigas"
+async function fotoDoFormulario(fd, campo, atual, pasta, antigas) {
   const f = fd.get(campo);
   if (f instanceof File && f.size) {
     const nova = await carregarFoto(f, pasta);
-    await apagarFoto(atual);
+    antigas.push(atual);
     return nova;
   }
-  if (fd.get('remover_' + campo) === '1') { await apagarFoto(atual); return null; }
+  if (fd.get('remover_' + campo) === '1') { antigas.push(atual); return null; }
   return atual || null;
+}
+// O Supabase devolve no máximo 1000 linhas por pedido: vai buscando aos blocos
+async function todas(consulta) {
+  const itens = [];
+  for (let de = 0; ; de += 1000) {
+    const bloco = await sim(consulta().range(de, de + 999));
+    itens.push(...bloco);
+    if (bloco.length < 1000) return itens;
+  }
 }
 
 // ---------- Sessão ----------
@@ -224,24 +266,16 @@ async function api(acao, dados = {}) {
       await sim(sb.from('eventos').update({ visivel: g('visivel') === '1' }).eq('id', id));
       return {};
     case 'evento_apagar': { // apaga o evento, o cartaz e as fotos da galeria desse evento
-      const ev = await sim(sb.from('eventos').select('imagem, galeria(imagem)').eq('id', id).single());
+      const ev = await sim(sb.from('eventos').select('imagem').eq('id', id).single());
+      const fotos = await todas(() => sb.from('galeria').select('imagem').eq('evento_id', id).order('id'));
       await sim(sb.from('eventos').delete().eq('id', id)); // as linhas da galeria saem juntas (on delete cascade)
-      await apagarFoto(ev.imagem);
-      const caminhos = (ev.galeria || []).map((f) => caminhoNoBucket(f.imagem)).filter(Boolean);
-      if (caminhos.length) await sb.storage.from(BUCKET).remove(caminhos);
+      await apagarFotos([ev.imagem, ...fotos.map((f) => f.imagem)]);
       return {};
     }
 
     // --- galeria ---
-    case 'galeria': { // o Supabase devolve no máximo 1000 linhas por pedido: vai buscando aos blocos
-      const itens = [];
-      for (let de = 0; ; de += 1000) {
-        const bloco = await sim(sb.from('galeria').select('*, eventos(id, titulo, data_inicio)').order('ordem').order('id').range(de, de + 999));
-        itens.push(...bloco);
-        if (bloco.length < 1000) break;
-      }
-      return { itens };
-    }
+    case 'galeria':
+      return { itens: await todas(() => sb.from('galeria').select('*, eventos(id, titulo, data_inicio)').order('ordem').order('id')) };
     case 'galeria_adicionar': {
       const fotos = fd.getAll('fotos[]').filter((f) => f instanceof File && f.size);
       const eventoId = Number(g('evento_id'));
@@ -274,16 +308,19 @@ async function api(acao, dados = {}) {
     case 'galeria_apagar_varias': {
       const ids = (dados.ids || []).map(Number).filter(Boolean);
       if (!ids.length) throw new Error('Não escolheste nenhuma foto.');
-      const fotos = await sim(sb.from('galeria').select('imagem').in('id', ids));
-      await sim(sb.from('galeria').delete().in('id', ids));
-      const caminhos = fotos.map((f) => caminhoNoBucket(f.imagem)).filter(Boolean);
-      if (caminhos.length) await sb.storage.from(BUCKET).remove(caminhos);
+      const fotos = [];
+      for (let i = 0; i < ids.length; i += 200) { // aos poucos, para o pedido não ficar grande demais
+        const parte = ids.slice(i, i + 200);
+        fotos.push(...await sim(sb.from('galeria').select('imagem').in('id', parte)));
+        await sim(sb.from('galeria').delete().in('id', parte));
+      }
+      await apagarFotos(fotos.map((f) => f.imagem));
       return { apagadas: fotos.length };
     }
     case 'galeria_apagar': {
       const f = await sim(sb.from('galeria').select('imagem').eq('id', id).single());
       await sim(sb.from('galeria').delete().eq('id', id));
-      await apagarFoto(f.imagem);
+      await apagarFotos([f.imagem]);
       return {};
     }
 
@@ -295,18 +332,20 @@ async function api(acao, dados = {}) {
       const precoTxt = g('preco').replace(',', '.');
       const preco = precoTxt === '' ? null : Number(precoTxt);
       if (preco !== null && (Number.isNaN(preco) || preco < 0 || preco > 9999)) throw new Error('Preço inválido.');
+      const antigas = [];
       let atual = { imagem: null, imagem_verso: null };
       if (id) atual = await sim(sb.from('produtos').select('imagem,imagem_verso').eq('id', id).single());
       const linha = {
         nome: g('nome').slice(0, 100), descricao: g('descricao') || null, preco, visivel: g('visivel') === '1',
-        imagem: await fotoDoFormulario(fd, 'imagem', atual.imagem, 'loja'),
-        imagem_verso: await fotoDoFormulario(fd, 'imagem_verso', atual.imagem_verso, 'loja'),
+        imagem: await fotoDoFormulario(fd, 'imagem', atual.imagem, 'loja', antigas),
+        imagem_verso: await fotoDoFormulario(fd, 'imagem_verso', atual.imagem_verso, 'loja', antigas),
       };
       if (id) await sim(sb.from('produtos').update(linha).eq('id', id));
       else {
         const ult = await sim(sb.from('produtos').select('ordem').order('ordem', { ascending: false }).limit(1));
         await sim(sb.from('produtos').insert({ ...linha, ordem: (ult[0]?.ordem || 0) + 1 }));
       }
+      await apagarFotos(antigas);
       return {};
     }
     case 'produto_visivel':
@@ -325,8 +364,7 @@ async function api(acao, dados = {}) {
     case 'produto_apagar': {
       const p = await sim(sb.from('produtos').select('imagem,imagem_verso').eq('id', id).single());
       await sim(sb.from('produtos').delete().eq('id', id));
-      await apagarFoto(p.imagem);
-      await apagarFoto(p.imagem_verso);
+      await apagarFotos([p.imagem, p.imagem_verso]);
       return {};
     }
   }
