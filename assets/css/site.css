@@ -13,6 +13,7 @@
     --vermelho: #d01a42;
     --vermelho-escuro: #a8102f;
     --verde: #17a058;
+    --verde-fundo: #0f7a42; /* verde por baixo de texto branco: contraste 5,4:1 */
     --fonte-titulo: "Big Shoulders Display", "Arial Narrow", Impact, sans-serif;
     --fonte: "Archivo", system-ui, -apple-system, "Segoe UI", sans-serif;
     --contentor: 1200px;
@@ -180,9 +181,9 @@ p { margin: 0; }
 .km {
     display: inline-flex; align-items: center; gap: 12px; margin-bottom: 22px;
     font-family: var(--fonte-titulo); font-weight: 800; font-size: .95rem; letter-spacing: .12em; text-transform: uppercase;
-    color: #fff; background: var(--verde); padding: 5px 12px 4px; border-radius: 4px;
+    color: #fff; background: var(--verde-fundo); padding: 5px 12px 4px; border-radius: 4px;
 }
-.km span { color: rgba(255,255,255,.82); font-weight: 700; }
+.km span { color: rgba(255,255,255,.92); font-weight: 700; }
 .titulo {
     font-family: var(--fonte-titulo); font-weight: 900; text-transform: uppercase;
     font-size: clamp(2.6rem, 6.4vw, 5.2rem); line-height: .92; letter-spacing: -.005em;
@@ -300,7 +301,7 @@ p { margin: 0; }
 .album:hover img, .album:focus-visible img { transform: scale(1.05); filter: saturate(1.05); }
 .album:focus-visible { outline: 2px solid var(--vermelho); outline-offset: 3px; }
 .album__info { position: absolute; left: 0; right: 0; bottom: 0; z-index: 1; padding: 20px; display: grid; gap: 6px; }
-.album__info small { justify-self: start; padding: 5px 9px; border-radius: 6px; background: var(--verde); color: #fff; font: 700 .74rem/1 var(--fonte); letter-spacing: .12em; text-transform: uppercase; }
+.album__info small { justify-self: start; padding: 5px 9px; border-radius: 6px; background: var(--verde-fundo); color: #fff; font: 700 .74rem/1 var(--fonte); letter-spacing: .12em; text-transform: uppercase; }
 .album__info strong { font: 800 clamp(1.35rem, 2.1vw, 1.7rem)/1.05 var(--fonte-titulo); text-transform: uppercase; letter-spacing: .01em; }
 .album__info span { font-size: .9rem; line-height: 1.45; color: rgba(255,255,255,.78); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .album__n { position: absolute; top: 14px; right: 14px; z-index: 1; padding: 6px 11px; border-radius: 999px; background: rgba(12,12,13,.72); border: 1px solid rgba(255,255,255,.18); font-size: .78rem; font-weight: 600; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
@@ -321,7 +322,7 @@ html.com-visor { overflow: hidden; }
 }
 .album-visor__palco img.entrar { animation: fotoEntra .4s var(--curva); }
 .album-visor__palco img { transition: filter .3s; }
-.album-visor__palco img.a-focar { filter: blur(6px); }
+.album-visor__palco img.a-focar { filter: blur(6px); width: 100%; height: 100%; } /* já do tamanho final, para não crescer de repente */
 .album-visor__seta { position: absolute; top: 50%; transform: translateY(-50%); width: 52px; height: 52px; border-radius: 50%; border: 1px solid var(--linha-forte); background: rgba(19,19,21,.8); color: var(--texto); font-size: 2rem; line-height: 1; cursor: pointer; z-index: 1; transition: background .2s; }
 .album-visor__seta:hover { background: var(--vermelho); border-color: var(--vermelho); }
 .album-visor__seta--ant { left: max(12px, calc(var(--margem) - 8px)); }
@@ -461,8 +462,18 @@ html.com-visor { overflow: hidden; }
 .visor__fechar { position: absolute; top: -52px; right: 0; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--linha-forte); background: var(--asfalto-2); color: var(--texto); font-size: 1.6rem; cursor: pointer; line-height: 1; }
 
 /* ---------- Movimento ---------- */
-/* Esconde o hero só até o GSAP o animar (a classe sai sozinha ao fim de 3 s se algo falhar) */
-.js-anim .entra, .js-anim .hero__foto { visibility: hidden; }
+/* Entrada do hero: só CSS, para aparecer logo sem esperar pelo JavaScript nem pelos dados */
+@keyframes heroFoto { from { scale: 1.12; } }
+@keyframes heroLetra { from { transform: translateY(115%) rotate(6deg); } }
+@keyframes heroSobe { from { opacity: .25; translate: 0 18px; } } /* nunca a 0: o texto lê-se desde o primeiro instante */
+@keyframes heroLado { from { opacity: .25; translate: -24px 0; } }
+@keyframes heroCartao { from { opacity: 0; translate: 40px 0; } }
+.hero__foto { animation: heroFoto 1.6s cubic-bezier(.22, 1, .36, 1) backwards; }
+.hero .etiqueta { animation: heroLado .8s cubic-bezier(.16, 1, .3, 1) backwards; }
+.hero .letra { animation: heroLetra 1s cubic-bezier(.16, 1, .3, 1) calc(var(--l) * 28ms) backwards; }
+.hero__slogan { animation: heroSobe .8s cubic-bezier(.16, 1, .3, 1) .06s backwards; }
+.hero__intro { animation: heroSobe .8s cubic-bezier(.16, 1, .3, 1) .12s backwards; }
+.proximo:not([hidden]) { animation: heroCartao .85s cubic-bezier(.16, 1, .3, 1) .15s backwards; }
 .linha-mascara { display: block; overflow: hidden; padding-bottom: .06em; margin-bottom: -.06em; }
 .letra, .palavra { display: inline-block; }
 
@@ -480,7 +491,7 @@ html.com-visor { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
     html { scroll-behavior: auto; }
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
-    .js-anim .entra, .js-anim .hero__foto { visibility: visible; }
+    .hero *, .proximo { animation: none !important; }
 }
 
 /* ---------- Ecrãs mais pequenos ---------- */
@@ -530,6 +541,9 @@ html.com-visor { overflow: hidden; }
     .hero { align-items: end; }
     .proximo { position: relative; right: auto; bottom: auto; margin: 32px auto 0; width: 100%; max-width: 1360px; }
     .hero { grid-template-rows: 1fr auto; }
+    /* guarda o lugar do cartão "Próxima saída" enquanto os dados não chegam, para o texto não saltar */
+    .proximo[hidden]:not(.proximo--sem) { display: grid !important; visibility: hidden; min-height: 159px; }
+    @media (max-width: 380px) { .proximo[hidden]:not(.proximo--sem) { min-height: 184px; } }
     .hero__conteudo { align-self: end; }
     .estrada { display: none; }
 

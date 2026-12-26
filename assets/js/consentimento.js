@@ -4,6 +4,9 @@
    (A aceitação dos Termos é pedida no formulário de contacto, numa caixa obrigatória.) */
 (function () {
   'use strict';
+  // ano do rodapé (este ficheiro está em todas as páginas)
+  [].forEach.call(document.querySelectorAll('[data-ano]'), function (e) { e.textContent = new Date().getFullYear(); });
+
   var CHAVE = 'bn-consentimento';
   var VALIDADE = 365 * 24 * 3600 * 1000;
 

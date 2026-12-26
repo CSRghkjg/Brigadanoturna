@@ -2,7 +2,8 @@
 // Animações com GSAP + ScrollTrigger e scroll suave com Lenis (em assets/vendor).
 // Se as bibliotecas não carregarem, ou se a pessoa pedir menos movimento no sistema,
 // o site funciona na mesma, sem animações.
-// dados.js chama esta função depois de pôr na página os dados do Supabase.
+// dados.js chama BNiniciarSite() logo ao abrir (menu, mapa, formulário, hero) e
+// BNcomDados() quando os dados do Supabase já estão na página (animações das secções).
 window.BNiniciarSite = function () {
     'use strict';
 
@@ -177,25 +178,11 @@ window.BNiniciarSite = function () {
 
     // ---------- Visor de fotografias ----------
     var visor = $('[data-visor]');
-    if (visor && typeof visor.showModal === 'function') {
-        var img = $('[data-visor-img]', visor);
-        var legenda = $('[data-visor-legenda]', visor);
-        $$('[data-foto]').forEach(function (b) {
-            b.addEventListener('click', function () {
-                img.src = b.dataset.foto;
-                img.alt = b.dataset.legenda || 'Fotografia da Brigada Noturna';
-                legenda.textContent = b.dataset.legenda || '';
-                visor.showModal();
-                if (lenis) lenis.stop();
-            });
-        });
+    var comVisor = visor && typeof visor.showModal === 'function';
+    if (comVisor) {
         visor.addEventListener('close', function () { if (lenis) lenis.start(); });
         $('[data-visor-fechar]', visor).addEventListener('click', function () { visor.close(); });
         visor.addEventListener('click', function (ev) { if (ev.target === visor) visor.close(); });
-    } else {
-        $$('[data-foto]').forEach(function (b) {
-            b.addEventListener('click', function () { window.open(b.dataset.foto, '_blank'); });
-        });
     }
 
     // ---------- Loja: alternar frente / costas ----------
@@ -207,17 +194,27 @@ window.BNiniciarSite = function () {
             botao.setAttribute('aria-pressed', String(costas));
         }
     }
-    $$('.produto__fotos--duas').forEach(function (fotos) {
-        fotos.addEventListener('click', function () { virar(fotos.closest('.produto')); });
-    });
 
-    // ---------- Loja: "Pedir informação" escreve a mensagem ----------
     var form = $('[data-formulario]');
     var mensagem = $('#f-mensagem');
-    $$('[data-pedir]').forEach(function (a) {
-        a.addEventListener('click', function () {
-            mensagem.value = 'Olá! Gostava de saber mais sobre: ' + a.dataset.pedir + '.\nTamanho/cor: ';
-        });
+    // Um só ouvinte para tudo: funciona também com o que o dados.js puser na página mais tarde
+    document.addEventListener('click', function (ev) {
+        var foto = ev.target.closest('[data-foto]');
+        if (foto) {
+            if (!comVisor) { window.open(foto.dataset.foto, '_blank', 'noopener'); return; }
+            var img = $('[data-visor-img]', visor);
+            img.src = foto.dataset.foto;
+            img.alt = foto.dataset.legenda || 'Fotografia da Brigada Noturna';
+            $('[data-visor-legenda]', visor).textContent = foto.dataset.legenda || '';
+            visor.showModal();
+            if (lenis) lenis.stop();
+            return;
+        }
+        var fotos = ev.target.closest('.produto__fotos--duas');
+        if (fotos) { virar(fotos.closest('.produto')); return; }
+        // "Pedir informação" escreve a mensagem
+        var pedir = ev.target.closest('[data-pedir]');
+        if (pedir) mensagem.value = 'Olá! Gostava de saber mais sobre: ' + pedir.dataset.pedir + '.\nTamanho/cor: ';
     });
 
     // ---------- Formulário de dúvidas ----------
@@ -265,8 +262,15 @@ window.BNiniciarSite = function () {
     }
 
     // ---------- Animações ----------
+    var irParaHash = function () {
+        // Se a página abrir num endereço com #secção, vai lá com animação
+        var id = location.hash.slice(1);
+        if (!id || !document.getElementById(id)) return;
+        window.scrollTo(0, 0);
+        setTimeout(function () { irPara(id); }, 300);
+    };
     if (!temGsap) {
-        html.classList.remove('js-anim');
+        window.BNcomDados = irParaHash;
         return;
     }
     var gsap = window.gsap;
@@ -275,21 +279,7 @@ window.BNiniciarSite = function () {
     // não recalcular tudo quando a barra do navegador do telemóvel aparece/desaparece
     ST.config({ ignoreMobileResize: true });
 
-    // Divide um título em letras (hero) ou palavras (secções), cada uma com máscara
-    function dividirLetras(el) {
-        var tmp = document.createElement('div');
-        var extra = el.querySelector('.so-leitor'); // texto só para o Google/leitores de ecrã: fica de fora das letras
-        if (extra) el.removeChild(extra);
-        var linhas = el.innerHTML.split(/<br\s*\/?>/i).map(function (parte) { tmp.innerHTML = parte; return tmp.textContent.trim(); });
-        el.setAttribute('aria-label', linhas.join(' '));
-        el.innerHTML = linhas.map(function (linha) {
-            return '<span class="linha-mascara" aria-hidden="true">' + linha.split('').map(function (c) {
-                return '<span class="letra">' + (c === ' ' ? '&nbsp;' : c.replace(/&/g, '&amp;').replace(/</g, '&lt;')) + '</span>';
-            }).join('') + '</span>';
-        }).join('');
-        if (extra) { el.appendChild(extra); el.setAttribute('aria-label', linhas.join(' ') + extra.textContent); }
-        return $$('.letra', el);
-    }
+    // Divide um título em palavras, cada uma com máscara
     function dividirPalavras(el) {
         var texto = el.textContent.trim();
         el.setAttribute('aria-label', texto);
@@ -300,18 +290,7 @@ window.BNiniciarSite = function () {
         return $$('.palavra', el);
     }
 
-    // Hero: a foto aproxima-se, o nome entra letra a letra
-    var letras = dividirLetras($('.hero__titulo'));
-    var intro = gsap.timeline({ defaults: { ease: 'expo.out' } });
-    intro
-        .from('.hero__foto', { scale: 1.12, autoAlpha: 0, duration: 1.6, ease: 'power3.out' }, 0)
-        .from('.hero .etiqueta', { autoAlpha: 0, x: -24, duration: 0.8 }, 0.2)
-        .from(letras, { yPercent: 115, rotate: 6, duration: 1, stagger: 0.028 }, 0.25)
-        .from(['.hero__slogan', '.hero__intro'], { autoAlpha: 0, y: 18, duration: 0.8, stagger: 0.08 }, 0.65)
-        .from('.proximo', { autoAlpha: 0, x: 40, duration: 0.85 }, 0.8)
-        .from('.estrada', { autoAlpha: 0, scaleY: 0, transformOrigin: 'top', duration: 0.7 }, 1.05);
-    gsap.set('.hero__titulo, .hero__slogan, .hero__intro, .hero .etiqueta', { visibility: 'visible' });
-    html.classList.remove('js-anim');
+    // (A entrada do hero é feita só com CSS, em site.css: aparece logo, sem esperar pelo JavaScript.)
 
     // Hero ao descer: a foto fica para trás (parallax) e o texto afasta-se
     gsap.to('.hero__foto', { yPercent: 16, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
@@ -319,6 +298,9 @@ window.BNiniciarSite = function () {
 
     // O emblema (um pneu) roda com o scroll
     gsap.to('.marca img', { rotate: 720, ease: 'none', scrollTrigger: { start: 0, end: 'max', scrub: 0.6 } });
+
+    // ---------- Depois de os dados estarem na página (chamada pelo dados.js) ----------
+    window.BNcomDados = function () {
 
     // Marcos de km abrem como uma placa; títulos sobem palavra a palavra
     $$('.secao .km').forEach(function (k) {
@@ -366,10 +348,7 @@ window.BNiniciarSite = function () {
     // As imagens mudam a altura da página quando carregam
     window.addEventListener('load', function () { ST.refresh(); });
 
-    // Se a página abrir num endereço com #secção, vai lá com animação
-    if (location.hash.length > 1 && document.getElementById(location.hash.slice(1))) {
-        var id = location.hash.slice(1);
-        window.scrollTo(0, 0);
-        setTimeout(function () { irPara(id); }, 500);
-    }
+    ST.refresh();
+    irParaHash();
+    };
 };

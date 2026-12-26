@@ -61,7 +61,7 @@
   var RE_NUVEM = /res\.cloudinary\.com\/[^/]+\/image\/upload\//;
   function nuvem(url, w) { return url.replace('/image/upload/', '/image/upload/f_auto,q_auto,c_limit,w_' + w + '/'); }
   function imgNuvem(url, alt, tam, extra) {
-    return '<img src="' + esc(nuvem(url, 900)) + '" srcset="' + [480, 900, 1400, 2000].map(function (w) { return esc(nuvem(url, w)) + ' ' + w + 'w'; }).join(', ') +
+    return '<img src="' + esc(nuvem(url, 900)) + '" srcset="' + [480, 700, 900, 1080, 1400, 2000].map(function (w) { return esc(nuvem(url, w)) + ' ' + w + 'w'; }).join(', ') +
       '" sizes="' + tam + '" alt="' + esc(alt) + '"' + (extra || '') + ' loading="lazy" decoding="async">';
   }
   window.BNnuvem = function (url) { return RE_NUVEM.test(url) ? nuvem(url, 2000) : url; };
@@ -90,7 +90,7 @@
       '<img src="' + b + '-600.jpg" srcset="' + b + '-600.jpg 600w, ' + esc(caminho) + ' 1200w" sizes="' + tam + '"' + comum + '></picture>';
   }
   function imgGaleria(caminho, alt) {
-    if (RE_NUVEM.test(caminho || '')) return imgNuvem(caminho, alt, '(max-width: 700px) 100vw, 50vw');
+    if (RE_NUVEM.test(caminho || '')) return imgNuvem(caminho, alt, '(max-width: 700px) 92vw, (max-width: 1040px) 46vw, 400px');
     var img = '<img src="' + esc(caminho) + '" alt="' + esc(alt) + '" loading="lazy" decoding="async">';
     return /^assets\/img\/hero-\d+\.jpg$/.test(caminho)
       ? '<picture><source type="image/webp" srcset="' + caminho.replace(/\.jpg$/, '.webp') + '">' + img + '</picture>'
@@ -239,7 +239,7 @@
         '<span class="proximo__info">' + d.getDate() + ' ' + MESES_CURTOS[d.getMonth()] + ' · ' + hora(d) + ' · ' + esc(p.local) + '</span>' +
         '<span class="proximo__acesso">' + (p.so_mota ? 'Passeio: só de mota' : 'Aberto a todos, com ou sem mota') + '</span>';
       cartao.hidden = false;
-    }
+    } else $('[data-proximo]').classList.add('proximo--sem'); // não há próxima saída: liberta o espaço reservado
 
     var agenda = $('[data-agenda]');
     if (proximos.length) {
@@ -289,12 +289,12 @@
       var album = ALBUNS[ev.id];
       var foto = ev.imagem || (album && album.fotos[0].imagem);
       var ano = lx(ev.data_inicio).getFullYear();
-      var nf = album ? album.fotos.length : 0;
+      var nf = album ? album.n : 0;
       var fundoPilha = album && album.fotos[1] ? ';--capa:url(\'' + esc(urlImagem(album.fotos[1].imagem, 400)) + '\')' : '';
       return '<li class="marco' + (album ? ' marco--album' : '') + '" style="--i:' + i + fundoPilha + '">' +
         (album ? '<button type="button" class="marco__abrir" data-album-de="' + ev.id + '" aria-label="Ver as ' + nf + ' fotos de ' + esc(ev.titulo) + '"></button>' : '') +
         '<div class="marco__pilha"><div class="marco__foto">' +
-          (foto ? '<img src="' + esc(urlImagem(foto, 600)) + '" alt="' + esc(ev.titulo) + '" loading="lazy" decoding="async">'
+          (foto ? '<img src="' + esc(urlImagem(foto, 600)) + '"' + (RE_NUVEM.test(foto) ? ' srcset="' + esc(urlImagem(foto, 300)) + ' 300w, ' + esc(urlImagem(foto, 600)) + ' 600w" sizes="300px"' : '') + ' alt="' + esc(ev.titulo) + '" loading="lazy" decoding="async">'
                 : '<span class="marco__ano" aria-hidden="true">' + ano + '</span>') +
           '<span class="marco__carimbo" aria-hidden="true">Realizado</span>' +
           (album ? '<span class="marco__contador" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>' + nf + '</span>' +
@@ -344,22 +344,20 @@
     if (a.getMonth() === b.getMonth()) return a.getDate() + ' – ' + b.getDate() + ' ' + MESES_CURTOS[a.getMonth()] + ' ' + a.getFullYear();
     return ini + ' – ' + b.getDate() + ' ' + MESES_CURTOS[b.getMonth()] + ' ' + a.getFullYear();
   }
-  function desenharGaleria(fotos) {
-    fotos = (fotos || []).filter(function (f) { return f.eventos; });
-    if (!fotos.length) return;
-    var lista = [];
-    fotos.forEach(function (f) {
-      var id = f.eventos.id;
-      if (!ALBUNS[id]) { ALBUNS[id] = { ev: f.eventos, fotos: [] }; lista.push(ALBUNS[id]); }
-      ALBUNS[id].fotos.push(f);
+  // resumos: [{ evento_id, n, fotos: [1.ª, 2.ª], legenda }]; as restantes fotos vêm ao abrir o álbum
+  function desenharGaleria(eventos, resumos) {
+    var porId = {};
+    eventos.forEach(function (e) { porId[e.id] = e; });
+    var lista = (resumos || []).filter(function (r) { return porId[r.evento_id] && r.fotos && r.fotos.length; }).map(function (r) {
+      return (ALBUNS[r.evento_id] = { ev: porId[r.evento_id], n: r.n, legenda: r.legenda, fotos: r.fotos.map(function (u) { return { imagem: u }; }) });
     });
+    if (!lista.length) return;
     lista.sort(function (a, b) { return new Date(b.ev.data_inicio) - new Date(a.ev.data_inicio); });
     var ul = $('[data-galeria]');
     ul.className = 'albuns';
     ul.innerHTML = lista.map(function (a, i) {
-      var capa = a.fotos[0], n = a.fotos.length;
-      var comLegenda = a.fotos.filter(function (f) { return f.legenda; })[0];
-      var desc = comLegenda ? resumo(comLegenda.legenda, 110) : ''; // legenda da capa (ou da 1.ª foto que tiver legenda)
+      var capa = a.fotos[0], n = a.n;
+      var desc = resumo(a.legenda, 110); // legenda da 1.ª foto que tiver legenda
       return '<li class="revela" style="--i:' + (i % 3) + '"><button type="button" class="album" data-album="' + a.ev.id + '" aria-label="Ver as ' + n + ' fotos de ' + esc(a.ev.titulo) + '">' +
         imgGaleria(capa.imagem, 'Fotografias de ' + a.ev.titulo + ', Brigada Noturna') +
         '<span class="album__n">' + n + ' foto' + (n > 1 ? 's' : '') + '</span>' +
@@ -369,7 +367,7 @@
     ul.addEventListener('pointerdown', function (ev) {
       var b = ev.target.closest('[data-album]');
       var a = b && ALBUNS[b.getAttribute('data-album')];
-      if (a) a.fotos.slice(0, 2).forEach(function (f) { preCarregar(fotoAlbum(f.imagem)); });
+      if (a) preparar(a);
     });
     ul.addEventListener('click', function (ev) {
       var b = ev.target.closest('[data-album]');
@@ -381,6 +379,22 @@
   }
 
   // ---------- Álbum (visor com várias fotos) ----------
+  // Pede a lista completa das fotos de um álbum (uma só vez; se falhar, volta a tentar na próxima)
+  function completar(album) {
+    if (!album.pedido) {
+      album.pedido = apiTudo('galeria?select=imagem&evento_id=eq.' + album.ev.id + '&order=ordem.asc,id.asc').then(function (fotos) {
+        if (fotos.length) { album.fotos = fotos; album.n = fotos.length; }
+        album.completo = true;
+      });
+      album.pedido.catch(function () { album.pedido = null; });
+    }
+    return album.pedido;
+  }
+  // ao tocar no cartão (antes de largar o dedo) já começa a carregar
+  function preparar(album) {
+    album.fotos.slice(0, 2).forEach(function (f) { preCarregar(fotoAlbum(f.imagem)); });
+    if (album.n > album.fotos.length) completar(album).catch(function () {});
+  }
   var visorAlbum = null;
   function abrirAlbum(album, inicio) {
     if (!album) return;
@@ -418,8 +432,11 @@
       });
     }
     function mostrar(i) {
-      var fs = visorAlbum._album.fotos, n = fs.length;
+      var album = visorAlbum._album, fs = album.fotos, n = album.n;
       if (i < 0 || i >= n) return; // sem voltas: na última foto para, na primeira também
+      if (i >= fs.length) { visorAlbum._espera = i; return; } // a lista ainda vem a caminho
+      visorAlbum._espera = null;
+      var antes = visorAlbum._i;
       visorAlbum._i = i;
       $('[data-a-ant]', visorAlbum).disabled = i === 0;
       $('[data-a-seg]', visorAlbum).disabled = i === n - 1;
@@ -434,28 +451,47 @@
         var im = new Image();
         im.onload = function () {
           JA_CARREGADAS[grande] = true;
-          if (visorAlbum._i === i && visorAlbum._album.fotos === fs) { img.src = grande; img.classList.remove('a-focar'); }
+          if (visorAlbum._i === i && visorAlbum._album === album) { img.src = grande; img.classList.remove('a-focar'); }
         };
         im.src = grande;
       }
       img.alt = 'Foto ' + (i + 1) + ' de ' + visorAlbum._album.ev.titulo;
       $('[data-a-contador]', visorAlbum).textContent = n > 1 ? (i + 1) + ' / ' + n : '';
-      [].forEach.call($('[data-a-minis]', visorAlbum).children, function (m, k) { m.setAttribute('aria-current', String(k === i)); if (k === i && m.scrollIntoView) m.scrollIntoView({ block: 'nearest', inline: 'center' }); });
+      marcarAtual(i, antes);
       // pré-carregar as próximas duas e a anterior
-      [i + 1, i + 2, i - 1].forEach(function (k) { if (k >= 0 && k < n) preCarregar(fotoAlbum(fs[k].imagem)); });
+      [i + 1, i + 2, i - 1].forEach(function (k) { if (fs[k]) preCarregar(fotoAlbum(fs[k].imagem)); });
     }
-    visorAlbum._album = album;
-    $('[data-a-titulo]', visorAlbum).textContent = album.ev.titulo;
-    var varias = album.fotos.length > 1;
-    visorAlbum.classList.toggle('album-visor--uma', !varias);
-    $('[data-a-minis]', visorAlbum).innerHTML = varias ? album.fotos.map(function (f, k) {
+    function marcarAtual(i, antes) {
+      var minis = $('[data-a-minis]', visorAlbum).children;
+      if (minis[antes]) minis[antes].setAttribute('aria-current', 'false');
+      if (minis[i]) { minis[i].setAttribute('aria-current', 'true'); minis[i].scrollIntoView({ block: 'nearest', inline: 'center' }); }
+    }
+    function desenharMinis() {
+    $('[data-a-minis]', visorAlbum).innerHTML = album.n > 1 ? album.fotos.map(function (f, k) {
       var src = /res\.cloudinary\.com/.test(f.imagem) ? f.imagem.replace('/image/upload/', '/image/upload/f_auto,q_auto,c_fill,w_160,h_160/') : f.imagem;
       return '<button type="button" data-a-mini="' + k + '" aria-label="Foto ' + (k + 1) + '"><img src="' + esc(src) + '" alt="" loading="lazy"></button>';
     }).join('') : '';
+    }
+    visorAlbum._album = album;
+    visorAlbum._i = visorAlbum._espera = null;
+    $('[data-a-titulo]', visorAlbum).textContent = album.ev.titulo;
+    visorAlbum.classList.toggle('album-visor--uma', album.n < 2);
+    desenharMinis();
     if (typeof visorAlbum.showModal === 'function') visorAlbum.showModal(); else visorAlbum.setAttribute('open', '');
     document.documentElement.classList.add('com-visor');
     if (lenis) lenis.stop();
     mostrar(inicio || 0);
+    if (!album.completo && album.n > album.fotos.length) {
+      completar(album).then(function () {
+        if (visorAlbum._album !== album || !visorAlbum.open) return;
+        desenharMinis();
+        var i = visorAlbum._espera != null ? visorAlbum._espera : visorAlbum._i;
+        if (i !== visorAlbum._i) mostrar(Math.min(i, album.n - 1)); // carregou em "seguinte" antes de a lista chegar
+        else marcarAtual(i);
+      }).catch(function () {
+        if (visorAlbum._album === album) $('[data-a-contador]', visorAlbum).textContent = 'Sem ligação: não foi possível carregar as outras fotos.';
+      });
+    }
   }
 
   function desenharLoja(produtos) {
@@ -582,21 +618,18 @@
 
   // ---------- Arranque ----------
   function arrancar() {
+    window.BNiniciarSite(); // menu, mapa e formulário funcionam logo, sem esperar pelos dados
     var pEventos = api('eventos?select=id,titulo,data_inicio,data_fim,local,descricao,so_mota,imagem&visivel=eq.true&order=data_inicio.desc&limit=300');
     var pedidos = [
       pEventos.then(desenharEventos),
-      // todas as fotos (só o essencial de cada uma); o evento de cada foto vem da lista de eventos
-      Promise.all([pEventos, apiTudo('galeria?select=id,imagem,legenda,evento_id&order=ordem.asc,id.asc')]).then(function (r) {
-        var porId = {};
-        r[0].forEach(function (e) { porId[e.id] = e; });
-        desenharGaleria(r[1].map(function (f) { f.eventos = porId[f.evento_id]; return f; }));
-      }),
+      // só o resumo de cada álbum (capa e número de fotos): as fotos pedem-se ao abrir
+      Promise.all([pEventos, api('rpc/albuns')]).then(function (r) { desenharGaleria(r[0], r[1]); }),
       api('produtos?select=nome,descricao,preco,imagem,imagem_verso&visivel=eq.true&order=ordem.asc,id.asc').then(desenharLoja),
       api('rpc/perguntas_frequentes', { metodo: 'POST', corpo: '{}' }).then(desenharPerguntas, function () { desenharPerguntas([]); }),
     ].map(function (p) { return p.catch(function (e) { if (window.console) console.warn('Supabase:', e.message); }); });
-    // Arranca as animações quando os dados chegarem (ou ao fim de 4 s, se a ligação estiver lenta)
+    // Arranca as animações das secções quando os dados chegarem (ou ao fim de 4 s, se a ligação estiver lenta)
     var arrancou = false;
-    var iniciar = function () { if (!arrancou) { arrancou = true; window.BNiniciarSite(); } };
+    var iniciar = function () { if (!arrancou) { arrancou = true; window.BNcomDados(); } };
     Promise.all(pedidos).then(iniciar);
     setTimeout(iniciar, 4000);
   }

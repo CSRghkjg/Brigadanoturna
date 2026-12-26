@@ -27,18 +27,10 @@
     <link rel="preload" href="assets/fonts/archivo-latin-79dc5e.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="assets/fonts/big-shoulders-display-latin-832b15.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="assets/css/fontes.css?v=1">
-    <link rel="preload" as="image" type="image/webp" href="assets/img/hero-1280.webp" imagesrcset="assets/img/hero-768.webp 768w, assets/img/hero-1280.webp 1280w, assets/img/hero-2048.webp 2048w" imagesizes="100vw" fetchpriority="high">
-    <link rel="stylesheet" href="assets/css/site.css?v=26">
+    <link rel="preload" as="image" type="image/avif" imagesrcset="assets/img/hero-768.avif 768w, assets/img/hero-1280.avif 1280w, assets/img/hero-1600.avif 1600w, assets/img/hero-2048.avif 2048w" imagesizes="100vw" fetchpriority="high">
+    <link rel="stylesheet" href="assets/css/site.css?v=27">
     <link rel="stylesheet" href="assets/css/consentimento.css?v=3">
     <link rel="preconnect" href="https://xcrhirnolutbzrlpzdwz.supabase.co" crossorigin>
-    <script>
-        // Prepara as animações de entrada antes de a página aparecer.
-        // Se o JavaScript falhar, tudo fica visível ao fim de 3 segundos.
-        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            document.documentElement.classList.add('js-anim');
-            setTimeout(function () { document.documentElement.classList.remove('js-anim'); }, 3000);
-        }
-    </script>
 </head>
 <body>
 <a class="saltar" href="#conteudo">Saltar para o conteúdo</a>
@@ -70,7 +62,8 @@
     <!-- INÍCIO -->
     <section class="hero" id="inicio">
         <picture>
-            <source type="image/webp" srcset="assets/img/hero-768.webp 768w, assets/img/hero-1280.webp 1280w, assets/img/hero-2048.webp 2048w" sizes="100vw">
+            <source type="image/avif" srcset="assets/img/hero-768.avif 768w, assets/img/hero-1280.avif 1280w, assets/img/hero-1600.avif 1600w, assets/img/hero-2048.avif 2048w" sizes="100vw">
+            <source type="image/webp" srcset="assets/img/hero-768.webp 768w, assets/img/hero-1280.webp 1280w, assets/img/hero-1600.webp 1600w, assets/img/hero-2048.webp 2048w" sizes="100vw">
             <img class="hero__foto"
              src="assets/img/hero-1280.jpg"
              srcset="assets/img/hero-768.jpg 768w, assets/img/hero-1280.jpg 1280w, assets/img/hero-2048.jpg 2048w"
@@ -78,12 +71,12 @@
         </picture>
         <div class="hero__sombra" aria-hidden="true"></div>
         <div class="hero__conteudo">
-            <p class="etiqueta entra" style="--i:0">Grupo Motard · Guimarães</p>
-            <h1 class="hero__titulo entra" style="--i:1">Brigada<br>Noturna<span class="so-leitor">, grupo motard de Guimarães</span></h1>
-            <p class="hero__slogan entra" style="--i:2">Saímos quando a cidade se deita.</p>
-            <p class="hero__intro entra" style="--i:3">Grupo motard de Aldão, Guimarães. Passeios de mota pela região e, todos os verões, a concentração em São Torcato, aberta a todos.</p>
+            <p class="etiqueta">Grupo Motard · Guimarães</p>
+            <h1 class="hero__titulo"><span class="so-leitor">Brigada Noturna, grupo motard de Guimarães</span><span aria-hidden="true"><span class="linha-mascara"><span class="letra" style="--l:0">B</span><span class="letra" style="--l:1">r</span><span class="letra" style="--l:2">i</span><span class="letra" style="--l:3">g</span><span class="letra" style="--l:4">a</span><span class="letra" style="--l:5">d</span><span class="letra" style="--l:6">a</span></span><span class="linha-mascara"><span class="letra" style="--l:7">N</span><span class="letra" style="--l:8">o</span><span class="letra" style="--l:9">t</span><span class="letra" style="--l:10">u</span><span class="letra" style="--l:11">r</span><span class="letra" style="--l:12">n</span><span class="letra" style="--l:13">a</span></span></span></h1>
+            <p class="hero__slogan">Saímos quando a cidade se deita.</p>
+            <p class="hero__intro">Grupo motard de Aldão, Guimarães. Passeios de mota pela região e, todos os verões, a concentração em São Torcato, aberta a todos.</p>
         </div>
-        <a class="proximo entra" style="--i:4" href="#eventos" data-proximo hidden></a>
+        <a class="proximo" href="#eventos" data-proximo hidden></a>
         <div class="estrada" aria-hidden="true"></div>
     </section>
 
@@ -177,6 +170,7 @@
             </div>
             <div class="local__mapa revela" data-mapa="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2989.126760780833!2d-8.262503124251209!3d41.479851490255285!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0xd24e59eb4001e35%3A0x7431e79df5ffbdce!2sParque%20de%20S%C3%A3o%20Torcato!5e0!3m2!1spt-PT!2spt!4v1764863620458!5m2!1spt-PT!2spt">
                 <picture>
+                    <source type="image/avif" srcset="assets/img/hero-768.avif">
                     <source type="image/webp" srcset="assets/img/hero-768.webp">
                     <img class="mapa__fundo" src="assets/img/hero-768.jpg" alt="" loading="lazy" decoding="async">
                 </picture>
@@ -257,17 +251,16 @@
 
 <dialog class="visor" data-visor aria-label="Fotografia ampliada">
     <button type="button" class="visor__fechar" data-visor-fechar aria-label="Fechar">×</button>
-    <img src="" alt="" data-visor-img>
+    <img alt="" data-visor-img>
     <p data-visor-legenda></p>
 </dialog>
 
 <script src="assets/vendor/gsap.min.js" defer></script>
 <script src="assets/vendor/ScrollTrigger.min.js" defer></script>
 <script src="assets/vendor/lenis.min.js" defer></script>
-<script src="assets/js/consentimento.js?v=3" defer></script>
+<script src="assets/js/consentimento.js?v=4" defer></script>
 <script src="assets/js/config.js?v=5" defer></script>
-<script src="assets/js/site.js?v=16" defer></script>
-<script src="assets/js/dados.js?v=18" defer></script>
-<script>document.querySelector('[data-ano]').textContent = new Date().getFullYear();</script>
+<script src="assets/js/site.js?v=17" defer></script>
+<script src="assets/js/dados.js?v=19" defer></script>
 </body>
 </html>
