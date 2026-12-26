@@ -41,7 +41,7 @@ async function fecharEnvioAberto() {
   if (fechado) return true;
   try {
     const r = await admin('/upload_presets/' + PRESET_ABERTO, 'PUT', new URLSearchParams({ unsigned: 'false' }));
-    if (!r.ok && r.status !== 404) console.error('fotos: fechar envio aberto', r.status);
+    if (!r.ok && r.status !== 404) console.error('fotos: fechar envio aberto', r.status, (await r.text()).slice(0, 300));
     fechado = r.ok || r.status === 404; // 404: já não existe
   } catch (e) { console.error('fotos: fechar envio aberto', e && e.message); }
   return fechado;
@@ -84,7 +84,7 @@ module.exports = async function handler(req, res) {
       const q = new URLSearchParams({ invalidate: 'true' });
       ids.forEach((i) => q.append('public_ids[]', i));
       const r = await admin('/resources/image/upload', 'DELETE', q);
-      if (!r.ok) throw new Error('Cloudinary ' + r.status);
+      if (!r.ok) throw new Error('Cloudinary ' + r.status + ' ' + (await r.text()).slice(0, 300));
       return res.status(200).json({ apagadas: ids.length });
     }
     return res.status(400).json({ erro: 'Pedido inválido.' });
