@@ -41,7 +41,7 @@ async function fecharEnvioAberto() {
   if (fechado) return true;
   try {
     const r = await admin('/upload_presets/' + PRESET_ABERTO, 'PUT', new URLSearchParams({ unsigned: 'false' }));
-    if (!r.ok && r.status !== 404) console.error('fotos: fechar envio aberto', r.status, (await r.text()).slice(0, 300));
+    if (!r.ok && r.status !== 404) console.error('fotos: fechar envio aberto', r.status, 'chave …' + String(process.env.CLOUDINARY_API_KEY).trim().slice(-4), (await r.text()).slice(0, 300));
     fechado = r.ok || r.status === 404; // 404: já não existe
   } catch (e) { console.error('fotos: fechar envio aberto', e && e.message); }
   return fechado;
