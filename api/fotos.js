@@ -72,7 +72,9 @@ module.exports = async function handler(req, res) {
 
     if (corpo.acao === 'assinar') {
       if (!PASTAS.includes(corpo.pasta)) return res.status(400).json({ erro: 'Pedido inválido.' });
-      await fecharEnvioAberto();
+      // Sem permissões na Cloudinary a chave não serve para enviar: a app continua com o envio antigo (503)
+      // e passa sozinha para o novo assim que a chave tiver permissões.
+      if (!(await fecharEnvioAberto())) return res.status(503).json({ erro: 'A chave da Cloudinary ainda não tem permissões.' });
       const campos = { allowed_formats: 'jpg,png,webp', folder: 'brigada-noturna/' + corpo.pasta, timestamp: Math.floor(Date.now() / 1000) };
       return res.status(200).json({ campos: { ...campos, api_key: chave(), signature: assinar(campos, segredo()) } });
     }
